@@ -988,9 +988,20 @@ fn italic_font(name: &str) -> bool {
     let name = name.rsplit_once('+').map_or(name, |(_, n)| n);
     let style = name.rsplit_once(['-', ',']).map_or("", |(_, s)| s);
     let lower = style.to_ascii_lowercase();
-    lower.contains("ital")
+    // Palabras del estilo separadas por mayúsculas («ReguItal», «BoldIt»): «Ital» debe
+    // ser una palabra, para no leer como cursiva «Digital» ni «Capitals».
+    let mut words: Vec<String> = Vec::new();
+    for c in style.chars() {
+        match words.last_mut() {
+            Some(w) if !c.is_ascii_uppercase() => w.push(c.to_ascii_lowercase()),
+            _ => words.push(c.to_ascii_lowercase().to_string()),
+        }
+    }
+    lower.contains("italic")
         || lower.contains("oblique")
-        || lower == "it"
+        || words
+            .iter()
+            .any(|w| matches!(w.as_str(), "ital" | "it" | "obl"))
         || lower.ends_with("it") && lower.len() <= 6 && !lower.ends_with("bit")
 }
 
@@ -1016,11 +1027,29 @@ fn combining(c: char) -> Option<char> {
 
 /// Un diacrítico dibujado aparte (como hace TeX con `\"u` sin una fuente con la letra
 /// acentuada) se compone con la letra que tiene debajo: el centro del diacrítico cae
-/// dentro de la letra, con su línea base a menos de un tamaño de letra por encima o un
-/// cuarto por debajo. Si la letra con el diacrítico no existe como carácter único, los
-/// dos se conservan como están.
+/// dentro de la letra, con su línea base a menos de medio tamaño de letra por encima
+/// (TeX sube el acento sobre las mayúsculas) o un cuarto por debajo (cedilla, ogonek).
+/// La ventana no alcanza la línea siguiente aunque el interlineado sea compacto. Si la
+/// letra con el diacrítico no existe como carácter único, los dos se conservan como
+/// están.
 fn compose_accents(glyphs: &mut Vec<Glyph>) {
     use unicode_normalization::UnicodeNormalization;
+    /// Letras examinadas como mucho por diacrítico: acota el coste en páginas
+    /// patológicas con muchos glifos apilados en la misma posición.
+    const MAX_CANDIDATES: usize = 64;
+    if !glyphs.iter().any(|g| combining(g.c).is_some()) {
+        return;
+    }
+    // Letras ordenadas por su borde izquierdo: la que contiene el centro del diacrítico
+    // empieza, como mucho, el ancho de la letra más ancha antes que él.
+    let mut letters: Vec<usize> = (0..glyphs.len())
+        .filter(|&i| glyphs[i].c.is_alphabetic() && !glyphs[i].rotated)
+        .collect();
+    letters.sort_by(|&i, &j| glyphs[i].x0.total_cmp(&glyphs[j].x0).then(i.cmp(&j)));
+    let widest = letters
+        .iter()
+        .map(|&i| glyphs[i].x1 - glyphs[i].x0)
+        .fold(0.0f32, f32::max);
     let mut drop = vec![false; glyphs.len()];
     for a in 0..glyphs.len() {
         let accent = &glyphs[a];
@@ -1032,19 +1061,20 @@ fn compose_accents(glyphs: &mut Vec<Glyph>) {
         }
         let center = (accent.x0 + accent.x1) / 2.0;
         let size = accent.size;
-        let target = (0..glyphs.len())
-            .filter(|&i| i != a && !drop[i])
+        let end = letters.partition_point(|&i| glyphs[i].x0 <= center);
+        let target = letters[..end]
+            .iter()
+            .rev()
+            .take_while(|&&i| glyphs[i].x0 >= center - widest)
+            .take(MAX_CANDIDATES)
+            .copied()
             .filter(|&i| {
                 let g = &glyphs[i];
-                g.c.is_alphabetic()
-                    && !g.rotated
-                    && g.x0 <= center
-                    && center <= g.x1
-                    && (-size..=0.25 * size).contains(&(accent.base - g.base))
+                center <= g.x1 && (-0.5 * size..=0.25 * size).contains(&(accent.base - g.base))
             })
             .min_by(|&i, &j| {
                 let d = |k: usize| (glyphs[k].base - accent.base).abs();
-                d(i).total_cmp(&d(j))
+                d(i).total_cmp(&d(j)).then(i.cmp(&j))
             });
         let Some(t) = target else { continue };
         let base = match glyphs[t].c {
@@ -1375,19 +1405,28 @@ pub(crate) fn picture_pixels(
 /// Fragmento armado de forma inconsistente: su rectángulo es mucho más ancho que la
 /// página o sus caracteres visibles retroceden.
 fn malformed(s: &pdf_oxide::layout::TextSpan, chars: &[TextChar], page_width: f32) -> bool {
-    let xs: Vec<(f32, f32)> = chars
+    let xs: Vec<(char, f32, f32)> = chars
         .iter()
         .filter(|c| !c.char.is_whitespace())
-        .map(|c| (c.bbox.x, c.bbox.width))
+        .map(|c| (c.char, c.bbox.x, c.bbox.width))
         .collect();
     // Un carácter que retrocede, o que monta sobre el siguiente más de medio ancho: con
     // una escala horizontal en la matriz de texto (expansión de microtype), pdf_oxide
-    // puede colocar la primera letra de un `TJ` después del ajuste que la sigue.
+    // puede colocar la primera letra de un `TJ` después del ajuste que la sigue. No
+    // cuentan los solapamientos legítimos: un diacrítico dibujado sobre su letra ni el
+    // mismo carácter impreso dos veces para simular la negrita.
+    let overprint = |a: char, b: char| a == b || diacritic(a) || diacritic(b);
     s.bbox.width > 1.5 * page_width
         || xs.windows(2).any(|w| {
-            let ((x0, w0), (x1, w1)) = (w[0], w[1]);
-            x1 < x0 - 1.0 || (w0 > 0.0 && w1 > 0.0 && x1 < x0 + 0.5 * w0.min(w1))
+            let ((c0, x0, w0), (c1, x1, w1)) = (w[0], w[1]);
+            x1 < x0 - 1.0
+                || (w0 > 0.0 && w1 > 0.0 && x1 < x0 + 0.5 * w0.min(w1) && !overprint(c0, c1))
         })
+}
+
+/// ¿Es el carácter un diacrítico, combinante o dibujado como carácter propio?
+fn diacritic(c: char) -> bool {
+    combining(c).is_some() || ('\u{0300}'..='\u{036F}').contains(&c)
 }
 
 /// Byte WinAnsi (cp1252) de un carácter, si lo tiene.
@@ -1892,6 +1931,34 @@ mod tests {
     }
 
     #[test]
+    fn an_accent_does_not_reach_the_next_line() {
+        // «don´t» con el agudo como apóstrofo y, una línea por debajo con interlineado
+        // compacto (igual al tamaño de letra), una «a» justo bajo el agudo; y una «E»
+        // con el agudo subido un cuarto de tamaño, como hace TeX con las mayúsculas.
+        let mut g = vec![
+            glyph('n', 10.0, 15.0, 100.0),
+            glyph('\u{b4}', 15.0, 18.0, 100.0),
+            glyph('t', 18.0, 21.0, 100.0),
+            glyph('a', 14.0, 19.0, 110.0),
+            glyph('E', 40.0, 46.0, 100.0),
+            glyph('\u{b4}', 41.5, 44.5, 97.5),
+        ];
+        compose_accents(&mut g);
+        let text: String = g.iter().map(|g| g.c).collect();
+        assert_eq!(text, "n\u{b4}taÉ");
+    }
+
+    #[test]
+    fn many_stacked_accents_finish_quickly() {
+        let mut g: Vec<Glyph> = (0..20_000)
+            .map(|k| glyph(if k % 2 == 0 { 'u' } else { '\u{a8}' }, 0.0, 5.0, 100.0))
+            .collect();
+        let start = std::time::Instant::now();
+        compose_accents(&mut g);
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+    }
+
+    #[test]
     fn italic_is_also_read_from_the_font_style() {
         for name in [
             "ABCDEF+NimbusRomNo9L-ReguItal",
@@ -1907,6 +1974,8 @@ mod tests {
             "LMRoman10-Regular",
             "Arial-Light",
             "CMMI10",
+            "DS-Digital",
+            "TrajanPro-Capitals",
         ] {
             assert!(!italic_font(name), "{name}");
         }

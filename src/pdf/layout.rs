@@ -163,6 +163,28 @@ pub(crate) fn lines(glyphs: &[Glyph]) -> (Vec<Line>, Vec<Line>) {
     let mut parent: Vec<usize> = (0..pieces.len()).collect();
     // Tramos de cada grupo, guardados en su raíz.
     let mut members: Vec<Vec<usize>> = (0..pieces.len()).map(|i| vec![i]).collect();
+    // Tramos que son solo el número de un encabezado en negrita («1», «2.3», «A») y que
+    // no forman columna con otro igual justo encima o debajo: una columna de etiquetas
+    // en negrita es la primera de una tabla, no una serie de encabezados.
+    let label = |p: &Piece| {
+        p.glyphs.iter().all(|g| g.c.is_whitespace() || g.bold)
+            && heading_label(p.glyphs.iter().map(|g| g.c).collect::<String>().trim())
+    };
+    let labels: Vec<bool> = pieces.iter().map(label).collect();
+    let heading_number: Vec<bool> = (0..pieces.len())
+        .map(|i| {
+            labels[i]
+                && !(0..pieces.len()).any(|k| {
+                    let (p, q) = (&pieces[i], &pieces[k]);
+                    let dy = (q.base - p.base).abs();
+                    k != i
+                        && labels[k]
+                        && (q.x0 - p.x0).abs() <= 0.5 * p.size
+                        && dy > 0.25 * p.size
+                        && dy <= 2.5 * p.size
+                })
+        })
+        .collect();
     for (oi, &i) in order.iter().enumerate() {
         for &j in &order[oi + 1..] {
             let (a, b) = (&pieces[i], &pieces[j]);
@@ -170,7 +192,11 @@ pub(crate) fn lines(glyphs: &[Glyph]) -> (Vec<Line>, Vec<Line>) {
                 break;
             }
             let (small, large) = (a.size.min(b.size), a.size.max(b.size));
-            let (l, r) = if a.x0 <= b.x0 { (a, b) } else { (b, a) };
+            let ((li, l), r) = if a.x0 <= b.x0 {
+                ((i, a), b)
+            } else {
+                ((j, b), a)
+            };
             let gap = r.x0 - l.x1;
             // Una viñeta o un número de lista suelto se une a su texto aunque los separe
             // una tabulación.
@@ -181,10 +207,9 @@ pub(crate) fn lines(glyphs: &[Glyph]) -> (Vec<Line>, Vec<Line>) {
             // El número de un encabezado («1», «2.3») separado de su título por un
             // hueco amplio, con el mismo tamaño y en negrita los dos.
             let numbered = !marker
-                && l.glyphs.iter().all(|g| g.c.is_whitespace() || g.bold)
+                && heading_number[li]
                 && r.glyphs.iter().all(|g| g.c.is_whitespace() || g.bold)
                 && (a.size - b.size).abs() <= 0.5
-                && heading_label(l.glyphs.iter().map(|g| g.c).collect::<String>().trim())
                 && r.glyphs
                     .iter()
                     .find(|g| !g.c.is_whitespace())
@@ -2695,6 +2720,24 @@ mod tests {
         let got = order(&g);
         assert_eq!(got[0], "1 Introduction");
         assert_eq!(got[1], "Knowledge conflicts in retrieval.");
+    }
+
+    #[test]
+    fn a_column_of_bold_labels_does_not_join_the_next_cell() {
+        // Primera columna de una tabla con etiquetas en negrita y la siguiente, también
+        // en negrita, al mismo hueco que separa un número de su título.
+        let mut g = Vec::new();
+        for (k, (label, cell)) in [("A", "Yes"), ("B", "No"), ("C", "Maybe")]
+            .into_iter()
+            .enumerate()
+        {
+            let y = 40.0 + 16.0 * k as f32;
+            g.extend(text_at(label, 50.0, y, 12.0, true));
+            g.extend(text_at(cell, 74.0, y, 12.0, true));
+        }
+        let (lines, _) = lines(&g);
+        let texts: Vec<String> = lines.iter().map(|l| l.text()).collect();
+        assert!(texts.iter().all(|t| !t.starts_with("A Yes")), "{texts:?}");
     }
 
     #[test]
