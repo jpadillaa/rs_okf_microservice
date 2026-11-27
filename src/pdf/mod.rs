@@ -1924,6 +1924,9 @@ pub(crate) struct Outline {
     pub(crate) unmatched_bookmarks: usize,
     /// Encabezados inferidos por su numeración (los demás inferidos, por su tamaño).
     pub(crate) numbered: usize,
+    /// Encabezados sin número inferidos por tener el formato de los numerados de primer
+    /// nivel («Abstract», «References»).
+    pub(crate) formatted: usize,
     pub(crate) split: Option<u8>,
     pub(crate) sections: Vec<Section>,
     pub(crate) by_page: bool,
@@ -2132,6 +2135,14 @@ fn section_number(token: &str) -> Option<SectionNumber> {
     {
         return roman(body).map(SectionNumber::Roman);
     }
+    // «C)»: la letra de un subapartado con paréntesis.
+    if let Some(body) = token.strip_suffix(')')
+        && body.len() == 1
+        && body.chars().all(|c| c.is_ascii_uppercase())
+    {
+        let n = body.chars().next()? as u32 - 'A' as u32 + 1;
+        return Some(SectionNumber::Letter { n, signed: true });
+    }
     let body = token.strip_suffix('.').unwrap_or(token);
     let parts: Vec<&str> = body.split('.').collect();
     let letter = parts[0].len() == 1 && parts[0].chars().all(|c| c.is_ascii_uppercase());
@@ -2216,11 +2227,23 @@ fn numbered_headings(units: &[Unit], body: i32) -> Vec<Option<Numbered>> {
     };
     let candidates: Vec<Option<Candidate>> =
         units.iter().map(|u| style(u).map(|(_, c)| c)).collect();
+    // Caracteres acumulados de las unidades que no son candidatas, para contar en tiempo
+    // constante el texto entre dos.
+    let mut plain = vec![0usize; units.len() + 1];
+    for (i, c) in candidates.iter().enumerate() {
+        plain[i + 1] = plain[i]
+            + if c.is_none() {
+                unit_chars(&units[i])
+            } else {
+                0
+            };
+    }
     let text_between = |a: usize, b: usize| -> usize {
-        (a + 1..b)
-            .filter(|&i| candidates[i].is_none())
-            .map(|i| unit_chars(&units[i]))
-            .sum()
+        if b > a + 1 {
+            plain[b] - plain[a + 1]
+        } else {
+            0
+        }
     };
     // Serie de primer nivel: decimal de un componente o romana; en la romana, «V.» y
     // «X.» (que se leen como letras) valen 5 y 10.
@@ -2249,11 +2272,15 @@ fn numbered_headings(units: &[Unit], body: i32) -> Vec<Option<Numbered>> {
         ) => Some(10),
         _ => None,
     };
-    let mut best: Vec<usize> = Vec::new();
-    let mut best_roman = false;
-    for roman_scheme in [false, true] {
-        let mut chain: Vec<usize> = Vec::new();
-        for (i, c) in candidates.iter().enumerate() {
+    // La serie se arma desde cada candidato que vale 1 (hasta `MAX_STARTS`), no solo
+    // desde el primero: una afiliación «1 Stanford University» en cursiva no debe
+    // quitarle el puesto a «1 Introduction». Gana la serie más larga; a igual longitud,
+    // la de formato más uniforme (más miembros con el mismo tamaño, negrita y
+    // mayúsculas) y, después, la que empieza antes.
+    const MAX_STARTS: usize = 16;
+    let chain_from = |start: usize, roman_scheme: bool| -> Vec<usize> {
+        let mut chain = vec![start];
+        for (i, c) in candidates.iter().enumerate().skip(start + 1) {
             let Some(c) = c else { continue };
             let Some(v) = top_value(c, roman_scheme) else {
                 continue;
@@ -2262,14 +2289,46 @@ fn numbered_headings(units: &[Unit], body: i32) -> Vec<Option<Numbered>> {
             if v == next
                 && chain
                     .last()
-                    .is_none_or(|&prev| text_between(prev, i) >= 100)
+                    .is_some_and(|&prev| text_between(prev, i) >= 100)
             {
                 chain.push(i);
             }
         }
-        if chain.len() > best.len() {
-            best = chain;
-            best_roman = roman_scheme;
+        chain
+    };
+    let uniform = |chain: &[usize]| -> usize {
+        let styles: Vec<(i32, bool, bool)> = chain
+            .iter()
+            .filter_map(|&i| candidates[i].as_ref())
+            .map(|c| (c.size, c.bold, c.upper))
+            .collect();
+        styles
+            .iter()
+            .map(|s| styles.iter().filter(|t| *t == s).count())
+            .max()
+            .unwrap_or(0)
+    };
+    let mut best: Vec<usize> = Vec::new();
+    let mut best_key = (0usize, 0usize);
+    let mut best_roman = false;
+    for roman_scheme in [false, true] {
+        let starts = candidates
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                c.as_ref()
+                    .is_some_and(|c| top_value(c, roman_scheme) == Some(1))
+            })
+            .map(|(i, _)| i)
+            .take(MAX_STARTS);
+        for start in starts {
+            let chain = chain_from(start, roman_scheme);
+            let key = (chain.len(), uniform(&chain));
+            if key > best_key {
+                best_key = key;
+                best = chain;
+                best_roman = roman_scheme;
+            }
         }
     }
     let mut out: Vec<Option<Numbered>> = vec![None; units.len()];
@@ -2358,8 +2417,16 @@ fn numbered_headings(units: &[Unit], body: i32) -> Vec<Option<Numbered>> {
                 .unwrap_or(units.len());
             // Antes de la primera sección solo vale el inmediato anterior («Abstract»), no
             // los nombres de los autores en negrita.
-            let before = i < best[0] && (i + 1..best[0]).any(|k| candidates[k].is_some());
+            let before = i < best[0] && until < best[0];
+            // Entre dos secciones numeradas, una línea en negrita es un rótulo del texto
+            // («Theorem», «Proof»), no un encabezado de primer nivel; y los rótulos con
+            // número («Algorithm 1», «Table 3») tampoco lo son tras la última.
+            let inside = i > best[0] && i < last_top;
+            let labelled =
+                para_text(&units[i]).is_some_and(|t| t.chars().any(|c| c.is_ascii_digit()));
             if !before
+                && !inside
+                && !labelled
                 && next.is_some_and(|k| candidates[k].is_none())
                 && text_between(i, until) >= 80
             {
@@ -2449,6 +2516,7 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
         .count();
     let from_bookmarks = usable >= 2 && matched * 5 >= usable * 4;
     let mut numbered = 0;
+    let mut formatted = 0;
     if from_bookmarks {
         // Un párrafo cuyo comienzo es el título de un marcador se divide.
         for &(i, k) in splits.iter().rev() {
@@ -2542,7 +2610,11 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
                 let below: Vec<i32> = sizes.iter().copied().filter(|&s| s < top).collect();
                 for (i, u) in ex.units.iter().enumerate() {
                     let level = if let Some(n) = &found[i] {
-                        numbered += 1;
+                        if n.companion {
+                            formatted += 1;
+                        } else {
+                            numbered += 1;
+                        }
                         above + 1 + n.depth as usize
                     } else if let Some(s) = candidate(u) {
                         match sizes.iter().position(|&x| x == s) {
@@ -2677,6 +2749,7 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
         from_bookmarks,
         unmatched_bookmarks: if from_bookmarks { usable - matched } else { 0 },
         numbered,
+        formatted,
         split,
         sections,
         by_page: false,
@@ -2764,6 +2837,7 @@ fn slide_outline(ex: &mut Extraction, filename: &str) -> Outline {
         from_bookmarks: true,
         unmatched_bookmarks: ex.bookmarks.len() - matched,
         numbered: 0,
+        formatted: 0,
         split: Some(1),
         sections,
         by_page: true,
@@ -3932,11 +4006,18 @@ pub(crate) fn build_bundle(
                     .filter(|h| h.inferred)
                     .count();
                 if outline.numbered > 0 {
-                    format!(
-                        "inferidos por tamaño de letra: {}; por su numeración: {}",
-                        inferred - outline.numbered,
+                    let by_size = inferred.saturating_sub(outline.numbered + outline.formatted);
+                    let mut text = format!(
+                        "inferidos por tamaño de letra: {by_size}; por su numeración: {}",
                         outline.numbered
-                    )
+                    );
+                    if outline.formatted > 0 {
+                        text.push_str(&format!(
+                            "; por su formato, sin número: {}",
+                            outline.formatted
+                        ));
+                    }
+                    text
                 } else {
                     format!("inferidos por tamaño de letra: {inferred}")
                 }
@@ -5369,6 +5450,45 @@ mod tests {
     }
 
     #[test]
+    fn an_early_one_does_not_take_the_place_of_the_first_section() {
+        let unit = |text: &str, size: f32, bold: bool| {
+            let mut line = margin_line(text, 50.0, 100.0, size);
+            line.bold = bold;
+            line.runs[0].bold = bold;
+            Unit {
+                kind: Kind::Para(layout::Para::new(line)),
+                from: 1,
+                to: 1,
+                boxes: Vec::new(),
+            }
+        };
+        let body = "Texto corriente que separa una sección de la siguiente con más de cien \
+                    caracteres, como cualquier párrafo de un artículo.";
+        let units = vec![
+            unit("1 Stanford University", 9.0, true),
+            unit(body, 10.0, false),
+            unit("1 Introduction", 10.0, true),
+            unit(body, 10.0, false),
+            unit("2 Method", 10.0, true),
+            unit(body, 10.0, false),
+            unit("Theorem", 10.0, true),
+            unit(body, 10.0, false),
+            unit("3 Results", 10.0, true),
+            unit(body, 10.0, false),
+            unit("Algorithm 1", 10.0, true),
+            unit(body, 10.0, false),
+        ];
+        let found = numbered_headings(&units, 20);
+        let got: Vec<bool> = found.iter().map(Option::is_some).collect();
+        assert_eq!(
+            got,
+            [
+                false, false, true, false, true, false, false, false, true, false, false, false
+            ]
+        );
+    }
+
+    #[test]
     fn section_numbers_by_scheme() {
         use SectionNumber::*;
         let decimal = |values: &[u32], letter| Decimal {
@@ -5380,6 +5500,7 @@ mod tests {
         assert_eq!(section_number("B.2"), Some(decimal(&[2, 2], true)));
         assert_eq!(section_number("IV."), Some(Roman(4)));
         assert_eq!(section_number("I."), Some(Roman(1)));
+        assert_eq!(section_number("C)"), Some(Letter { n: 3, signed: true }));
         assert_eq!(
             section_number("V."),
             Some(Letter {
