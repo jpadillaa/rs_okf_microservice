@@ -466,7 +466,7 @@ pub fn parse_part(xml: &str, link: &dyn Fn(&str) -> Option<String>) -> anyhow::R
         match event {
             Event::Text(t) if in_t => {
                 if let Some(p) = para.as_mut() {
-                    p.run_text.push_str(&t.decode()?);
+                    p.run_text.push_str(&crate::ooxml::clean_text(&t.decode()?));
                 }
             }
             Event::GeneralRef(r) if in_t => {
@@ -476,7 +476,7 @@ pub fn parse_part(xml: &str, link: &dyn Fn(&str) -> Option<String>) -> anyhow::R
             }
             Event::CData(t) if in_t => {
                 if let Some(p) = para.as_mut() {
-                    p.run_text.push_str(&t.decode()?);
+                    p.run_text.push_str(&crate::ooxml::clean_text(&t.decode()?));
                 }
             }
             Event::End(e) => {

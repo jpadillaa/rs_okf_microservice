@@ -160,7 +160,9 @@ fn shared_strings(xml: &str) -> Result<Vec<String>> {
                 _ => {}
             },
             Event::Empty(e) if e.local_name().as_ref() == b"si" => out.push(String::new()),
-            Event::Text(t) if in_t && !in_phonetic => current.push_str(&t.decode()?),
+            Event::Text(t) if in_t && !in_phonetic => {
+                current.push_str(&crate::ooxml::clean_text(&t.decode()?))
+            }
             Event::GeneralRef(r) if in_t && !in_phonetic => current.push_str(&resolve_ref(&r)?),
             Event::End(e) => match e.local_name().as_ref() {
                 b"si" => out.push(std::mem::take(&mut current)),
@@ -191,7 +193,7 @@ fn unescape_x(s: &str) -> String {
         match (code, tail.get(6..7)) {
             (Some(h), Some("_")) => {
                 if let Some(c) = u32::from_str_radix(h, 16).ok().and_then(char::from_u32) {
-                    out.push(c);
+                    out.push_str(&crate::ooxml::clean_text(c.encode_utf8(&mut [0; 4])));
                 }
                 rest = &tail[7..];
             }
@@ -692,7 +694,7 @@ pub(crate) fn sheet(
                 if in_phonetic {
                     continue;
                 }
-                let s = t.decode()?;
+                let s = crate::ooxml::clean_text(&t.decode()?).into_owned();
                 push_target(
                     text_target,
                     &s,
@@ -1110,7 +1112,9 @@ pub(crate) fn chart_sources(xml: &str) -> Vec<String> {
                 in_f = true;
                 text.clear();
             }
-            Ok(Event::Text(t)) if in_f => text.push_str(&t.decode().unwrap_or_default()),
+            Ok(Event::Text(t)) if in_f => {
+                text.push_str(&crate::ooxml::clean_text(&t.decode().unwrap_or_default()))
+            }
             Ok(Event::GeneralRef(r)) if in_f => text.push_str(&resolve_ref(&r).unwrap_or_default()),
             Ok(Event::End(e)) if e.local_name().as_ref() == b"f" => {
                 in_f = false;

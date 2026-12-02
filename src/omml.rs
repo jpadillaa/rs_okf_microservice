@@ -150,7 +150,7 @@ impl Capture {
             }
             Event::Text(t) => {
                 if let Some(top) = self.stack.last_mut().filter(|n| n.name == b"t") {
-                    top.text.push_str(&t.decode()?);
+                    top.text.push_str(&crate::ooxml::clean_text(&t.decode()?));
                 }
             }
             Event::GeneralRef(r) => {

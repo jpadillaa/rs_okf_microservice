@@ -76,7 +76,7 @@ pub(crate) fn chart_text(xml: &str) -> String {
             }
             Ok(quick_xml::events::Event::Text(t)) => {
                 if let Ok(s) = t.decode() {
-                    text.push_str(&s);
+                    text.push_str(&clean_text(&s));
                 }
             }
             Ok(quick_xml::events::Event::GeneralRef(r)) => {
@@ -145,7 +145,7 @@ pub(crate) fn attr<'a>(e: &'a quick_xml::events::BytesStart<'a>, name: &[u8]) ->
     e.attributes()
         .flatten()
         .find(|a| a.key.local_name().as_ref() == name)
-        .and_then(|a| String::from_utf8(a.value.into_owned()).ok())
+        .and_then(|a| crate::xml::attr_value(&a, e))
 }
 
 pub(crate) fn read_entry(z: &mut ZipArchive<Cursor<&[u8]>>, path: &str) -> Result<Vec<u8>> {
@@ -257,10 +257,22 @@ pub(crate) fn root_attr(xml: &str, name: &[u8]) -> Option<String> {
     }
 }
 
+/// Texto del original sin los caracteres de control que XML 1.0 no admite (todos los
+/// C0 salvo tabulador, salto de línea y retorno). quick-xml entrega `&#2;` o un byte
+/// 0x02 crudo, y el conversor usa esos caracteres como marcas internas (`bundle::REF_OPEN`).
+pub(crate) fn clean_text(s: &str) -> std::borrow::Cow<'_, str> {
+    let bad = |c: char| c < ' ' && !matches!(c, '\t' | '\n' | '\r');
+    if s.contains(bad) {
+        s.chars().filter(|&c| !bad(c)).collect::<String>().into()
+    } else {
+        s.into()
+    }
+}
+
 /// Texto de una referencia de carácter o entidad XML predefinida.
 pub(crate) fn resolve_ref(r: &quick_xml::events::BytesRef<'_>) -> anyhow::Result<String> {
     Ok(match r.resolve_char_ref()? {
-        Some(c) => c.to_string(),
+        Some(c) => clean_text(&c.to_string()).into_owned(),
         None => {
             let name = r.decode()?;
             quick_xml::escape::resolve_predefined_entity(&name)
@@ -383,5 +395,19 @@ mod tests {
                 .unwrap_err()
                 .contains("OKF_MAX_ZIP_ENTRIES")
         );
+    }
+
+    /// Los destinos de las relaciones llegan con las entidades XML resueltas.
+    #[test]
+    fn relationship_targets_decode_entities() {
+        let map = relationship_map(
+            r#"<Relationships><Relationship Id="rId1" Target="https://example.org/?a=1&amp;b=2" TargetMode="External"/></Relationships>"#,
+        );
+        assert_eq!(map["rId1"], "https://example.org/?a=1&b=2");
+    }
+
+    #[test]
+    fn clean_text_keeps_whitespace_and_drops_other_controls() {
+        assert_eq!(clean_text("a\u{2}b\tc\nd\u{0}"), "ab\tc\nd");
     }
 }
