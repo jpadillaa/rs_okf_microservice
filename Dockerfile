@@ -40,7 +40,7 @@ RUN --mount=type=cache,id=okf-cargo-registry,target=/usr/local/cargo/registry,sh
 FROM ${ASSETS_IMAGE} AS assets
 # Conserva las mismas fuentes y certificados del runtime anterior.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core=2.37-8 ca-certificates=20250419 \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core=2.37-8 ca-certificates=20250419+deb13u1 \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -o 10001 -g 10001 /data
 
