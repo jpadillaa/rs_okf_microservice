@@ -94,6 +94,16 @@ impl Rect {
     pub(crate) fn cols(&self) -> u32 {
         self.c1 - self.c0 + 1
     }
+    /// Parte común de dos rangos, si se solapan.
+    pub(crate) fn intersection(&self, o: &Rect) -> Option<Rect> {
+        let r = Rect {
+            r0: self.r0.max(o.r0),
+            c0: self.c0.max(o.c0),
+            r1: self.r1.min(o.r1),
+            c1: self.c1.min(o.c1),
+        };
+        (r.r0 <= r.r1 && r.c0 <= r.c1).then_some(r)
+    }
     pub(crate) fn union(&self, o: &Rect) -> Rect {
         Rect {
             r0: self.r0.min(o.r0),
