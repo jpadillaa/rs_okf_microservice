@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "6ceac7f80752758efc9b2187613136981ccb3734ce8b200080696bb2688f702e/documento.md"
+unit_id: "125cd42fa1456d8045687ee12ff28e6be1ca259b9ff76f32b5c3d54780abac09/documento.md"
 title: "MISW4411 - Temario 2026"
 description: "Documento fuente d1.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.26.0"
+profile_version: "1.27.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "6ceac7f80752758efc9b2187613136981ccb3734ce8b200080696bb2688f702e"
+conversion_id: "125cd42fa1456d8045687ee12ff28e6be1ca259b9ff76f32b5c3d54780abac09"
 source_file:
   path: "references/original.docx"
   sha256: "e71802d60de17116877a9e9c9a2a8ad4a72ecf8375e4fd2491f7724a033944fb"

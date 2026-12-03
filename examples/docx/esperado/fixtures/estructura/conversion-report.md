@@ -1,12 +1,12 @@
 ---
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.26.0"
+profile_version: "1.27.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "d1a506c628b4b4e1ae6e6255d1152b0e47192ac4af97adfbc6626b6768f2f8e6"
+conversion_id: "cf9914aad767eb4f17c1c04ec8d8c9a222d440a94a9584e367671d2c127897ee"
 type: "Conversion Report"
-unit_id: "d1a506c628b4b4e1ae6e6255d1152b0e47192ac4af97adfbc6626b6768f2f8e6/conversion-report.md"
+unit_id: "cf9914aad767eb4f17c1c04ec8d8c9a222d440a94a9584e367671d2c127897ee/conversion-report.md"
 title: "Informe de conversión"
 generated:
   by: "process:document-conversion"

@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "f26f63efdc12b7f0d3cafab2401b4125ba91f92a5682a499703de31263a1fb9d/documento.md"
+unit_id: "27bfbd085ee9dfc5ba245035ddb5d4ef75404e06b8f9422aec5ff1dcf7a4ac8b/documento.md"
 title: "Manual de operación del laboratorio"
 description: "Documento fuente formato_directo.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.26.0"
+profile_version: "1.27.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "f26f63efdc12b7f0d3cafab2401b4125ba91f92a5682a499703de31263a1fb9d"
+conversion_id: "27bfbd085ee9dfc5ba245035ddb5d4ef75404e06b8f9422aec5ff1dcf7a4ac8b"
 source_file:
   path: "references/original.docx"
   sha256: "069f7c644fc5132671bdc2fc2f8262bf2aa92232e63645cf819dc88f3a44f6f5"

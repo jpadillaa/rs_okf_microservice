@@ -1,6 +1,6 @@
 ---
 type: "Source Text"
-unit_id: "cece40f1e8aacf26990baca5f063b89cc8ebf001f055c72a89ef0549bbe48569/contenido/texto.md"
+unit_id: "4a056db3b2aa6c5b57e4c284f5d7ecdbfd4c087354dd1f97985ef084be08e886/contenido/texto.md"
 parent: "documento.md"
 title: "Habilidades de comunicación"
 description: "Texto completo de rotulos_partidos.pdf. El esquema resume tres grupos de habilidades. El nombre de cada grupo se parte en dos líneas dentro de su caja."
