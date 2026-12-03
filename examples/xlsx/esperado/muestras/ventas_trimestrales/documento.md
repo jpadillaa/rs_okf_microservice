@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "b40291676cbf89a42ceb264a78be56b3bff60ba996d768daac945895ec58fd41/documento.md"
+unit_id: "27a5ab6b3c6ed698bdcf9c50c55446ee66ea49743f0e0bc37da3275443bff6ff/documento.md"
 title: "Ventas trimestrales 2026"
 description: "Libro ventas_trimestrales.xlsx convertido a conceptos OKF por hojas y regiones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "b40291676cbf89a42ceb264a78be56b3bff60ba996d768daac945895ec58fd41"
+conversion_id: "27a5ab6b3c6ed698bdcf9c50c55446ee66ea49743f0e0bc37da3275443bff6ff"
 source_file:
   path: "references/original.xlsx"
   sha256: "6a739abe69a60b49b35e16d992c01e57d8b2e1f00f36c9c71c76baf0e4f7b91c"

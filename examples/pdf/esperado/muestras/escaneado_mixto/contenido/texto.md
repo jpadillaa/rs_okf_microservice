@@ -1,6 +1,6 @@
 ---
 type: "Source Text"
-unit_id: "574a45c97281b42547b5e21c400b80303e0ced41447982580d39ea0d6089979c/contenido/texto.md"
+unit_id: "e172d2109e644038026441b0934c0cc0827452cf422bed6b57b52c6a320b05f6/contenido/texto.md"
 parent: "documento.md"
 title: "Expediente digitalizado"
 description: "Texto completo de escaneado_mixto.pdf. Este expediente reúne una página escrita directamente en el computador, una página escaneada sin reconocimiento de texto, una página en blanco, un diagrama sin…"

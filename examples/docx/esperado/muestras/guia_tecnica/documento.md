@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "6f7f883c491a7ac37d2093d186d84584e0d17c0a11326ffe6cf51ebc615b7ea4/documento.md"
+unit_id: "99ee72e36966ebf8c8b973eafcf25786eaf2b5d1a84f685cc36874a2a6b89b03/documento.md"
 title: "Guía técnica de indexación vectorial"
 description: "Documento fuente guia_tecnica.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "6f7f883c491a7ac37d2093d186d84584e0d17c0a11326ffe6cf51ebc615b7ea4"
+conversion_id: "99ee72e36966ebf8c8b973eafcf25786eaf2b5d1a84f685cc36874a2a6b89b03"
 source_file:
   path: "references/original.docx"
   sha256: "874f50ea21e265b94717ca5cb837e1117f6751f1de506b5327ea94937a2e55b0"

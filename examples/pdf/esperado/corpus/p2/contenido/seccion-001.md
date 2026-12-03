@@ -1,6 +1,6 @@
 ---
 type: "Source Section"
-unit_id: "caaaa808603730bf4e9f010ec95bce3b9f01c4682af2d84336a01ebd2c9acd76/contenido/seccion-001.md"
+unit_id: "84266f8d5c8730bfe06150a44c6183cb912b0c223037e0d9725de10aed90ab09/contenido/seccion-001.md"
 parent: "documento.md"
 next: "contenido/seccion-002.md"
 title: "Artificial intelligence‑assisted academic writing: recommendations for ethical use"

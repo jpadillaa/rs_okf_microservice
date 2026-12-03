@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "e909c5814b466f9a8aa85e86a5c7e631a167bf13648e9e0a1b912cf3652bddab/documento.md"
+unit_id: "a9f28242345890182cef6715071c2ac05f0d57219c124e1563023ebb6a3af1c3/documento.md"
 title: "Anexos de la evaluación"
 description: "Documento fuente anexos_con_perdidas.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "e909c5814b466f9a8aa85e86a5c7e631a167bf13648e9e0a1b912cf3652bddab"
+conversion_id: "a9f28242345890182cef6715071c2ac05f0d57219c124e1563023ebb6a3af1c3"
 source_file:
   path: "references/original.docx"
   sha256: "d33fba2136c7719afa1022ef548b8bd9930f7cf1c137b4165358d0cca3a5eba5"

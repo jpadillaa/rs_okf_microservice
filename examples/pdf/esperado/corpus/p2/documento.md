@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "caaaa808603730bf4e9f010ec95bce3b9f01c4682af2d84336a01ebd2c9acd76/documento.md"
+unit_id: "84266f8d5c8730bfe06150a44c6183cb912b0c223037e0d9725de10aed90ab09/documento.md"
 title: "Artificial intelligence‑assisted academic writing: recommendations for ethical use"
 description: "Documento fuente p2.pdf convertido a conceptos OKF por secciones."
 sources:
@@ -11,13 +11,13 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings:
   max_image_pixels: 33554432
   ocr:
     enabled: false
 settings_sha256: "ad1d7709796a5172b6ad18d538b1bef5780b44279dd787d15ecc82ede959ef16"
-conversion_id: "caaaa808603730bf4e9f010ec95bce3b9f01c4682af2d84336a01ebd2c9acd76"
+conversion_id: "84266f8d5c8730bfe06150a44c6183cb912b0c223037e0d9725de10aed90ab09"
 source_file:
   path: "references/original.pdf"
   sha256: "49ec606d9b25c9775c58749a7246c0451ba962124c8d34890815a011603ff015"

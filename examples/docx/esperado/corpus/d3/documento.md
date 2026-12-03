@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "19d6ddee9b6148e37994be4ea8ff1525485c3c0cd4752e4a9fd0bd8741bb9c3d/documento.md"
+unit_id: "aa0c305c2d691fc268051db86cd686077702c92fa7a7244e4b17d0ac503b99bb/documento.md"
 title: "Harness en agentes de inteligencia artificial"
 description: "Documento fuente d3.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "19d6ddee9b6148e37994be4ea8ff1525485c3c0cd4752e4a9fd0bd8741bb9c3d"
+conversion_id: "aa0c305c2d691fc268051db86cd686077702c92fa7a7244e4b17d0ac503b99bb"
 source_file:
   path: "references/original.docx"
   sha256: "9a68ae57c666128a9b729096d5c2ba1fd100e5edfc46b5fb9a77d3c4b4911fbe"

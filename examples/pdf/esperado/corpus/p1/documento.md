@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "ad0ef0dc0181197646f9e98f9a8b89b7fb864d054b6d4283205902982c7c3f78/documento.md"
+unit_id: "60558f434850a4b4fc9f5d1ae230717893b36762cc7690520cb8396a7b44e842/documento.md"
 title: "Taller formación en comunicación para colaboradores - completo"
 description: "Documento fuente p1.pdf convertido a conceptos OKF por secciones."
 sources:
@@ -11,13 +11,13 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings:
   max_image_pixels: 33554432
   ocr:
     enabled: false
 settings_sha256: "ad1d7709796a5172b6ad18d538b1bef5780b44279dd787d15ecc82ede959ef16"
-conversion_id: "ad0ef0dc0181197646f9e98f9a8b89b7fb864d054b6d4283205902982c7c3f78"
+conversion_id: "60558f434850a4b4fc9f5d1ae230717893b36762cc7690520cb8396a7b44e842"
 source_file:
   path: "references/original.pdf"
   sha256: "d899d9a5395ad0e75fa655b7327936a23bbffbfd9407239809cce77671f76324"

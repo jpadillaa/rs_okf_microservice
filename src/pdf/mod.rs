@@ -2194,6 +2194,21 @@ fn bold_headings(units: &[Unit], body: i32) -> Vec<usize> {
         }
     }
     let paras = units.iter().filter(|u| para(u).is_some()).count();
+    // Ancho habitual de una línea del texto corriente: el percentil 90 de las líneas
+    // que no van en negrita. Un título seguido de una línea corta («Copyright …») se
+    // mide contra él.
+    let mut widths: Vec<f32> = units
+        .iter()
+        .filter_map(para)
+        .flat_map(|p| &p.lines)
+        .filter(|l| !l.bold)
+        .map(|l| l.x1 - l.x0)
+        .collect();
+    widths.sort_unstable_by(f32::total_cmp);
+    let line = widths
+        .get(widths.len() * 9 / 10)
+        .copied()
+        .unwrap_or_default();
     let found: Vec<usize> = (0..units.len())
         .filter(|&i| {
             let Some(p) = para(&units[i]) else {
@@ -2209,24 +2224,29 @@ fn bold_headings(units: &[Unit], body: i32) -> Vec<usize> {
                 && (size - body).abs() <= 1
                 && t.chars().count() <= INFERRED_HEADING_MAX_CHARS
                 && t.chars().any(char::is_alphabetic)
-                && !t.ends_with(['.', ',', ';', ':', '!', '?']);
+                && !t.ends_with(['.', ',', ';', '!', '?'])
+                && (!t.ends_with(':') || !t.chars().any(char::is_lowercase));
             if !shape {
                 return false;
             }
             let mut after = units[i + 1..].iter().filter(|u| unit_chars(u) > 0);
             let next = after.next();
-            let width = next
+            let window: Vec<&Para> = next
                 .into_iter()
                 .chain(after.take(2))
                 .filter_map(para)
+                .collect();
+            let width = window
+                .iter()
                 .flat_map(|n| &n.lines)
                 .map(|l| l.x1 - l.x0)
-                .fold(0.0, f32::max);
+                .fold(line, f32::max);
+            let following: usize = window.iter().map(|n| n.text().chars().count()).sum();
             next.and_then(para).is_some_and(|n| {
                 let text = n.text();
                 !n.lines.iter().all(|l| l.bold)
                     && !text.trim_start().starts_with(char::is_lowercase)
-                    && text.chars().count() > t.chars().count()
+                    && following > t.chars().count()
                     && p.lines
                         .iter()
                         .all(|l| l.x1 - l.x0 < BOLD_HEADING_WIDTH * width)
@@ -2673,9 +2693,7 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
                         });
                     }
                 }
-                if let Some(b) = body
-                    && headings.iter().flatten().count() < 2
-                {
+                if let Some(b) = body {
                     let level = (levels.len() as u8 + 1).min(6);
                     for i in bold_headings(&ex.units, b) {
                         if headings[i].is_none() {
@@ -5529,6 +5547,17 @@ mod tests {
             .flat_map(|k| [title(&format!("Section {k}")), text()])
             .collect();
         assert!(bold_headings(&mostly_bold, 20).is_empty());
+        // Un título seguido de una línea corta se mide contra el ancho habitual del texto,
+        // y uno en mayúsculas puede terminar en dos puntos.
+        let mut short = units.clone();
+        short.insert(6, unit("Copyright 2020 Apple Inc.", false, 160.0));
+        short.insert(
+            6,
+            title("Apple Inc. and the SwiftNIO contributors ( SwiftNIO )"),
+        );
+        short.insert(6, text());
+        short.insert(6, title("RUNTIME SUBCOMPONENTS:"));
+        assert_eq!(bold_headings(&short, 20), [0, 2, 4, 6, 8]);
     }
 
     #[test]
