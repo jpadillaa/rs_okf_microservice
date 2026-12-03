@@ -985,16 +985,19 @@ pub(crate) fn parse_comments(xml: &str, authors: &HashMap<String, String>) -> Re
             },
             quick_xml::events::Event::Text(t) if in_text => {
                 if let Some(c) = open.last_mut() {
-                    c.text.push_str(&t.decode()?);
+                    c.text.push_str(&crate::ooxml::clean_text(&t.decode()?));
                 }
             }
             quick_xml::events::Event::GeneralRef(r) if in_text => {
                 if let Some(c) = open.last_mut()
-                    && let Some(s) = r.resolve_char_ref()?.map(String::from).or_else(|| {
-                        r.decode().ok().and_then(|n| {
-                            quick_xml::escape::resolve_predefined_entity(&n).map(str::to_string)
+                    && let Some(s) = r
+                        .resolve_char_ref()?
+                        .map(|c| crate::ooxml::clean_text(&c.to_string()).into_owned())
+                        .or_else(|| {
+                            r.decode().ok().and_then(|n| {
+                                quick_xml::escape::resolve_predefined_entity(&n).map(str::to_string)
+                            })
                         })
-                    })
                 {
                     c.text.push_str(&s);
                 }

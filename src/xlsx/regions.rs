@@ -111,9 +111,16 @@ pub(crate) fn regions(sh: &Sheet, tables: &[TableDef], pivots: &[PivotDef]) -> V
         g.cells.push(i);
     }
     let mut blocks: Vec<Region> = groups.into_values().collect();
+    // Una combinación solo ensancha su bloque dentro del rango con contenido: más allá
+    // no hay celdas, y una combinación de toda la hoja (A1:XFD1048576) daría una región
+    // fuera de la hoja y un CSV de millones de filas vacías.
+    let used = sh.used();
     for m in &sh.merges {
+        let Some(m) = used.and_then(|u| u.intersection(m)) else {
+            continue;
+        };
         if let Some(b) = blocks.iter_mut().find(|b| b.rect.contains(m.r0, m.c0)) {
-            b.rect = b.rect.union(m);
+            b.rect = b.rect.union(&m);
         }
     }
     // Une los bloques cuyos rangos se solapan, y los textos de una sola columna

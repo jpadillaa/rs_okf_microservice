@@ -171,8 +171,9 @@ pub(crate) const UNRESOLVED_TEXT: &str = "«[referencia interna no resuelta]»";
 /// escritor del Markdown lo sustituye por el texto seguido de `UNRESOLVED`.
 pub(crate) const UNRESOLVED_DEST: &str = "\u{1}";
 /// Enlace interno que se resuelve al escribir el concepto, cuando ya se sabe qué concepto
-/// contiene cada destino: `REF_OPEN destino REF_TEXT texto REF_CLOSE`. XML no admite
-/// estos caracteres de control, de modo que no pueden venir del original.
+/// contiene cada destino: `REF_OPEN destino REF_TEXT texto REF_CLOSE`. XML 1.0 no admite
+/// estos caracteres de control y los lectores los retiran del texto del original
+/// (`ooxml::clean_text`), aunque llegue como `&#2;` o como byte crudo.
 pub(crate) const REF_OPEN: char = '\u{2}';
 pub(crate) const REF_TEXT: char = '\u{3}';
 pub(crate) const REF_CLOSE: char = '\u{4}';
@@ -189,8 +190,11 @@ pub(crate) fn resolve_links(md: &str, mut f: impl FnMut(&str, &str) -> String) -
     while let Some(start) = rest.find(REF_OPEN) {
         out.push_str(&rest[..start]);
         let after = &rest[start + REF_OPEN.len_utf8()..];
+        // Los lectores retiran estos caracteres del original (`ooxml::clean_text`); si
+        // aun así llega una marca sin cerrar, se omite en lugar de abortar la conversión.
         let (Some(t), Some(c)) = (after.find(REF_TEXT), after.find(REF_CLOSE)) else {
-            unreachable!("enlace interno sin cerrar")
+            rest = after;
+            continue;
         };
         out.push_str(&f(&after[..t], &after[t + REF_TEXT.len_utf8()..c]));
         rest = &after[c + REF_CLOSE.len_utf8()..];

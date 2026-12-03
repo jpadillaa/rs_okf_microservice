@@ -1,15 +1,15 @@
 ---
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.25.0"
+profile_version: "1.26.0"
 conversion_settings:
   max_image_pixels: 33554432
   ocr:
     enabled: false
 settings_sha256: "ad1d7709796a5172b6ad18d538b1bef5780b44279dd787d15ecc82ede959ef16"
-conversion_id: "d0ca65cc67a04bcf9d5aafbca4e65e8135835423bbebbc1b2cf306ba9d69697e"
+conversion_id: "431e7a6b7cf3834c4504c16622c4180122ee70860455bd2ff8aaed6a70344bb9"
 type: "Conversion Report"
-unit_id: "d0ca65cc67a04bcf9d5aafbca4e65e8135835423bbebbc1b2cf306ba9d69697e/conversion-report.md"
+unit_id: "431e7a6b7cf3834c4504c16622c4180122ee70860455bd2ff8aaed6a70344bb9/conversion-report.md"
 title: "Informe de conversión"
 generated:
   by: "process:document-conversion"

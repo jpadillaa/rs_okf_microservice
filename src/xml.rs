@@ -1,7 +1,7 @@
 //! Árbol XML ligero para las partes OOXML. Las partes pequeñas (estilos, numeración,
 //! notas, dibujos, definiciones de tablas) se leen enteras; las grandes se recorren en
 //! streaming y solo se materializa un elemento cada vez.
-use crate::ooxml::resolve_ref;
+use crate::ooxml::{clean_text, resolve_ref};
 use anyhow::{Result, bail};
 use quick_xml::{
     NsReader, XmlVersion,
@@ -143,8 +143,8 @@ pub(crate) fn subtree(reader: &mut NsReader<&[u8]>, root: Node) -> Result<Node> 
                     top.children.push(Child::Node(n));
                 }
             }
-            Event::Text(t) => push_text(&mut stack, &t.decode()?),
-            Event::CData(t) => push_text(&mut stack, &t.decode()?),
+            Event::Text(t) => push_text(&mut stack, &clean_text(&t.decode()?)),
+            Event::CData(t) => push_text(&mut stack, &clean_text(&t.decode()?)),
             Event::GeneralRef(r) => push_text(&mut stack, &resolve_ref(&r)?),
             Event::End(_) => {
                 let done = stack.pop().unwrap_or_default();

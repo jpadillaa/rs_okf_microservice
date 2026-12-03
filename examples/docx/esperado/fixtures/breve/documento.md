@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "f7b7d3b92333b979eb88613333e700e62c88544c1d687df04aecf70b14405fdf/documento.md"
+unit_id: "9067edfad784e0d8eb7fd88435114aa570b2fdfa44fc50ce4307f0c8876f7e1c/documento.md"
 title: "breve"
 description: "Documento fuente breve.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.25.0"
+profile_version: "1.26.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "f7b7d3b92333b979eb88613333e700e62c88544c1d687df04aecf70b14405fdf"
+conversion_id: "9067edfad784e0d8eb7fd88435114aa570b2fdfa44fc50ce4307f0c8876f7e1c"
 source_file:
   path: "references/original.docx"
   sha256: "b6a1a8e17c2230a69a8c1c5633f52cc2325cb954e4041ce014bcc8861926a1ef"

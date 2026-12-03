@@ -2251,4 +2251,37 @@ mod tests {
         }
         assert!(notes.contains("Bloque 5: SmartArt representado por el texto de sus nodos"));
     }
+
+    /// Un carácter de control del original, como referencia (`&#2;`) o como byte crudo,
+    /// no aborta la conversión: coincide con las marcas internas de los enlaces.
+    #[test]
+    fn control_characters_in_text_are_dropped() {
+        use std::io::{Read, Write};
+        let src = fs::read("examples/docx/breve.docx").unwrap();
+        let mut zin = ZipArchive::new(std::io::Cursor::new(&src)).unwrap();
+        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for i in 0..zin.len() {
+            let mut f = zin.by_index(i).unwrap();
+            let name = f.name().unwrap().into_owned();
+            let mut data = Vec::new();
+            f.read_to_end(&mut data).unwrap();
+            if name == "word/document.xml" {
+                let xml = String::from_utf8(data).unwrap();
+                let open = xml.find("<w:t ").or_else(|| xml.find("<w:t>")).unwrap();
+                let at = open + xml[open..].find('>').unwrap() + 1;
+                data =
+                    format!("{}Uno&#2;Dos \u{3}Tres\u{4} {}", &xml[..at], &xml[at..]).into_bytes();
+            }
+            out.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            out.write_all(&data).unwrap();
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("control.docx");
+        fs::write(&path, out.finish().unwrap().into_inner()).unwrap();
+        let (_, _, md) = convert_example(path.to_str().unwrap());
+        let text: String = md.values().cloned().collect();
+        assert!(text.contains("UnoDos Tres "), "{text}");
+        assert!(!text.contains(['\u{2}', '\u{3}', '\u{4}']));
+    }
 }

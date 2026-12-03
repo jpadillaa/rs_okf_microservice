@@ -1,6 +1,6 @@
 ---
 type: "Source Text"
-unit_id: "b9227998edbf1635e0a290c5119321ca1cc69b31651cdf747b6b9ff3dbded552/contenido/texto.md"
+unit_id: "411628a65758d008ca0fbff1cdcc46eb2dcd81869821b7c049a165dff11b88e7/contenido/texto.md"
 parent: "documento.md"
 title: "Préstamo de equipos audiovisuales"
 description: "Texto completo de breve.pdf. La biblioteca presta cámaras, micrófonos y trípodes a estudiantes y profesores para actividades académicas. El préstamo dura como máximo tres días hábiles y se…"

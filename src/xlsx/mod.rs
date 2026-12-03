@@ -1220,6 +1220,21 @@ impl Builder<'_> {
                 list.join(", ")
             ));
             notes.push(format!("celdas combinadas: {}", list.join(", ")));
+            if let Some(u) = sh.used() {
+                let beyond: Vec<String> = sh
+                    .merges
+                    .iter()
+                    .filter(|m| !u.contains_rect(m))
+                    .map(Rect::a1)
+                    .collect();
+                if !beyond.is_empty() {
+                    notes.push(format!(
+                        "celdas combinadas que salen del rango con contenido {}: {}; las regiones solo cubren la parte con contenido",
+                        u.a1(),
+                        beyond.join(", ")
+                    ));
+                }
+            }
         }
         if !sh.conditional.is_empty() {
             body.push_str("## Formato condicional\n\nReglas del original; el resultado visual no se reproduce.\n\n");
@@ -1735,6 +1750,46 @@ mod tests {
             md["conversion-report.md"]
                 .contains("Hoja «Resumen»: 1 hipervínculo(s) interno(s) sin destino")
         );
+    }
+
+    /// Una combinación que cubre toda la hoja no saca la región fuera del rango con
+    /// contenido (ni la conversión falla en la validación): se acota y se declara.
+    #[test]
+    fn a_merge_beyond_the_content_is_clipped_and_declared() {
+        use std::io::{Read, Write};
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("ventas_combinadas.xlsx");
+        let mut src = ZipArchive::new(
+            fs::File::open("examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
+        )
+        .unwrap();
+        let mut dst = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for i in 0..src.len() {
+            let mut e = src.by_index(i).unwrap();
+            let name = e.name().unwrap().into_owned();
+            let mut data = Vec::new();
+            e.read_to_end(&mut data).unwrap();
+            if name == "xl/worksheets/sheet1.xml" {
+                data = String::from_utf8(data)
+                    .unwrap()
+                    .replace("ref=\"A1:F1\"", "ref=\"A1:XFD1048576\"")
+                    .into_bytes();
+            }
+            dst.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            dst.write_all(&data).unwrap();
+        }
+        dst.finish().unwrap();
+        let (state, md) = convert_example(path.to_str().unwrap());
+        assert_eq!(state, "complete");
+        let all: String = md.values().cloned().collect();
+        assert!(
+            all.contains(
+                "celdas combinadas que salen del rango con contenido A1:F12: A1:XFD1048576"
+            ),
+            "{all}"
+        );
+        assert!(!md["contenido/hoja-001.md"].contains("XFD1048576)"));
     }
 
     #[test]
