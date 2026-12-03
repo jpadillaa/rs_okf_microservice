@@ -1,6 +1,6 @@
 ---
 type: "Source Text"
-unit_id: "fbb9565188cbd4862a551404ffc8ad8cc63d7533a6b0b1a6a6f2c26411435efa/contenido/texto.md"
+unit_id: "eaf9215fb052e1d53c191a8eb0a963d2c6408f254475f38c2443edb90e2c238f/contenido/texto.md"
 parent: "documento.md"
 title: "Flujo de una conversión"
 description: "Texto completo de figura_diagrama.pdf. La conversión pasa por tres etapas, que la figura siguiente resume con las tareas de cada una y lo que entrega a la siguiente."

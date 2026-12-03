@@ -931,6 +931,7 @@ pub(crate) fn page_with_aliases(
             link: None,
         });
     }
+    expand_ligatures(&mut glyphs);
     compose_accents(&mut glyphs);
     apply_links(doc, index, (mx0, my1), &mut glyphs, aliases);
     let page_rect = Rect {
@@ -1023,6 +1024,46 @@ fn combining(c: char) -> Option<char> {
         '\u{02DB}' => '\u{0328}', // ogonek
         _ => return None,
     })
+}
+
+/// Letras de una ligadura tipográfica (U+FB00 a U+FB06: «ﬀ», «ﬁ», «ﬂ», «ﬃ», «ﬄ», «ﬅ»,
+/// «ﬆ»), que algunas fuentes dibujan como un solo carácter. Se escriben como sus letras
+/// para que el texto se busque como se lee; cada letra recibe una parte igual del ancho
+/// del glifo.
+fn expand_ligatures(glyphs: &mut Vec<Glyph>) {
+    let letters = |c: char| -> Option<&'static str> {
+        Some(match c {
+            '\u{FB00}' => "ff",
+            '\u{FB01}' => "fi",
+            '\u{FB02}' => "fl",
+            '\u{FB03}' => "ffi",
+            '\u{FB04}' => "ffl",
+            '\u{FB05}' | '\u{FB06}' => "st",
+            _ => return None,
+        })
+    };
+    if !glyphs.iter().any(|g| letters(g.c).is_some()) {
+        return;
+    }
+    let mut out = Vec::with_capacity(glyphs.len() + 16);
+    for g in glyphs.drain(..) {
+        match letters(g.c) {
+            Some(s) => {
+                let n = s.chars().count() as f32;
+                let step = (g.x1 - g.x0) / n;
+                for (k, c) in s.chars().enumerate() {
+                    out.push(Glyph {
+                        c,
+                        x0: g.x0 + step * k as f32,
+                        x1: g.x0 + step * (k + 1) as f32,
+                        ..g.clone()
+                    });
+                }
+            }
+            None => out.push(g),
+        }
+    }
+    *glyphs = out;
 }
 
 /// Un diacrítico dibujado aparte (como hace TeX con `\"u` sin una fuente con la letra
@@ -1911,6 +1952,31 @@ mod tests {
             span: 0,
             link: None,
         }
+    }
+
+    #[test]
+    fn ligatures_are_written_as_their_letters() {
+        let mut g = vec![
+            glyph('\u{FB01}', 0.0, 6.0, 100.0),
+            glyph('n', 6.0, 11.0, 100.0),
+            glyph('\u{FB03}', 11.0, 20.0, 100.0),
+        ];
+        expand_ligatures(&mut g);
+        let text: String = g.iter().map(|g| g.c).collect();
+        assert_eq!(text, "finffi");
+        // Cada letra ocupa una parte igual del glifo, sin huecos entre ellas.
+        let boxes: Vec<(f32, f32)> = g.iter().map(|g| (g.x0, g.x1)).collect();
+        assert_eq!(
+            boxes,
+            [
+                (0.0, 3.0),
+                (3.0, 6.0),
+                (6.0, 11.0),
+                (11.0, 14.0),
+                (14.0, 17.0),
+                (17.0, 20.0)
+            ]
+        );
     }
 
     #[test]

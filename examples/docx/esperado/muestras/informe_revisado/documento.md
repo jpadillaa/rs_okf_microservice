@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "0125b9e11eba37e8513f6ec67d0a8d28c5162bd5de5e9a8b88738cf1fc104918/documento.md"
+unit_id: "c2176a69395db16408fe0f535b061a01fbb990546621e2a03616cacc16a3612d/documento.md"
 title: "Informe de evaluación del asistente RAG"
 description: "Documento fuente informe_revisado.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.26.0"
+profile_version: "1.27.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "0125b9e11eba37e8513f6ec67d0a8d28c5162bd5de5e9a8b88738cf1fc104918"
+conversion_id: "c2176a69395db16408fe0f535b061a01fbb990546621e2a03616cacc16a3612d"
 source_file:
   path: "references/original.docx"
   sha256: "db067ec3e6bb0b5c5cf94a315689645f6e52c5e557a1b89570e2856c971a8821"

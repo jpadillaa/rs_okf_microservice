@@ -1,6 +1,6 @@
 ---
 type: "Source Section"
-unit_id: "8329d438ab7f923fd4c561d48e7d4db7a6b94a7431ea30704afa0ceda47eb925/contenido/seccion-001.md"
+unit_id: "ad0ef0dc0181197646f9e98f9a8b89b7fb864d054b6d4283205902982c7c3f78/contenido/seccion-001.md"
 parent: "documento.md"
 next: "contenido/seccion-002.md"
 title: "COMUNICACIÓN EFECTIVA EN ENTORNOS LABORALES"

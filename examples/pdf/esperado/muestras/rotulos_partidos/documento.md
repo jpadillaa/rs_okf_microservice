@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "cece40f1e8aacf26990baca5f063b89cc8ebf001f055c72a89ef0549bbe48569/documento.md"
+unit_id: "4a056db3b2aa6c5b57e4c284f5d7ecdbfd4c087354dd1f97985ef084be08e886/documento.md"
 title: "Habilidades de comunicación"
 description: "Documento fuente rotulos_partidos.pdf convertido a conceptos OKF por secciones."
 sources:
@@ -11,13 +11,13 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.26.0"
+profile_version: "1.27.0"
 conversion_settings:
   max_image_pixels: 33554432
   ocr:
     enabled: false
 settings_sha256: "ad1d7709796a5172b6ad18d538b1bef5780b44279dd787d15ecc82ede959ef16"
-conversion_id: "cece40f1e8aacf26990baca5f063b89cc8ebf001f055c72a89ef0549bbe48569"
+conversion_id: "4a056db3b2aa6c5b57e4c284f5d7ecdbfd4c087354dd1f97985ef084be08e886"
 source_file:
   path: "references/original.pdf"
   sha256: "4786856b548c40a8a1178c59141f884c1969bb657055ce6c9c1cda7276ecea37"

@@ -1927,6 +1927,8 @@ pub(crate) struct Outline {
     /// Encabezados sin número inferidos por tener el formato de los numerados de primer
     /// nivel («Abstract», «References»).
     pub(crate) formatted: usize,
+    /// Encabezados inferidos solo por ir en negrita, sin número ni tamaño mayor.
+    pub(crate) bold: usize,
     pub(crate) split: Option<u8>,
     pub(crate) sections: Vec<Section>,
     pub(crate) by_page: bool,
@@ -2165,6 +2167,76 @@ fn section_number(token: &str) -> Option<SectionNumber> {
     }
     (values.iter().all(|&v| v > 0) && values.len() <= 4)
         .then_some(SectionNumber::Decimal { values, letter })
+}
+
+/// Mínimo de títulos en negrita, sin número ni tamaño mayor, para estructurar un documento.
+const BOLD_HEADINGS_MIN: usize = 3;
+/// Un título en negrita no llega al ancho del párrafo que lo sigue: una línea en negrita
+/// que lo ocupa entero es un fragmento de frase destacado.
+const BOLD_HEADING_WIDTH: f32 = 0.85;
+
+/// Títulos que se distinguen del texto solo por ir en negrita, con el tamaño del texto
+/// corriente y sin número (listas de licencias, contratos, agradecimientos). Se usan
+/// cuando el documento no tiene marcadores, numeración ni tamaños de título que lo
+/// estructuren. Un candidato es un párrafo de una o dos líneas, todo en negrita y sin
+/// letra monoespaciada, de hasta `INFERRED_HEADING_MAX_CHARS` caracteres, con letras, sin
+/// marcador de lista, con el tamaño del texto corriente (medio punto arriba o abajo) y que
+/// no termina en puntuación de frase; el siguiente párrafo con texto no va en negrita, no
+/// empieza en minúscula (los rótulos de un diagrama sí van seguidos de su texto), es más
+/// largo, y cada línea del título es más estrecha que la más ancha de los tres párrafos
+/// siguientes (`BOLD_HEADING_WIDTH`). Hacen falta al menos `BOLD_HEADINGS_MIN` y no más de un tercio de los
+/// párrafos: con menos son énfasis sueltos, y con más la negrita es el texto.
+fn bold_headings(units: &[Unit], body: i32) -> Vec<usize> {
+    fn para(u: &Unit) -> Option<&Para> {
+        match &u.kind {
+            Kind::Para(p) => Some(p),
+            _ => None,
+        }
+    }
+    let paras = units.iter().filter(|u| para(u).is_some()).count();
+    let found: Vec<usize> = (0..units.len())
+        .filter(|&i| {
+            let Some(p) = para(&units[i]) else {
+                return false;
+            };
+            let t = p.text();
+            let t = t.trim();
+            let size = (p.size * 2.0).round() as i32;
+            let shape = p.marker.is_none()
+                && !p.mono
+                && p.lines.len() <= 2
+                && p.lines.iter().all(|l| l.bold)
+                && (size - body).abs() <= 1
+                && t.chars().count() <= INFERRED_HEADING_MAX_CHARS
+                && t.chars().any(char::is_alphabetic)
+                && !t.ends_with(['.', ',', ';', ':', '!', '?']);
+            if !shape {
+                return false;
+            }
+            let mut after = units[i + 1..].iter().filter(|u| unit_chars(u) > 0);
+            let next = after.next();
+            let width = next
+                .into_iter()
+                .chain(after.take(2))
+                .filter_map(para)
+                .flat_map(|n| &n.lines)
+                .map(|l| l.x1 - l.x0)
+                .fold(0.0, f32::max);
+            next.and_then(para).is_some_and(|n| {
+                let text = n.text();
+                !n.lines.iter().all(|l| l.bold)
+                    && !text.trim_start().starts_with(char::is_lowercase)
+                    && text.chars().count() > t.chars().count()
+                    && p.lines
+                        .iter()
+                        .all(|l| l.x1 - l.x0 < BOLD_HEADING_WIDTH * width)
+            })
+        })
+        .collect();
+    if found.len() < BOLD_HEADINGS_MIN || found.len() * 3 > paras {
+        return Vec::new();
+    }
+    found
 }
 
 /// Encabezados de un documento sin marcadores que los numera («1 Introduction»,
@@ -2517,6 +2589,7 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
     let from_bookmarks = usable >= 2 && matched * 5 >= usable * 4;
     let mut numbered = 0;
     let mut formatted = 0;
+    let mut bold = 0;
     if from_bookmarks {
         // Un párrafo cuyo comienzo es el título de un marcador se divide.
         for &(i, k) in splits.iter().rev() {
@@ -2598,6 +2671,20 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
                             level: *level,
                             inferred: true,
                         });
+                    }
+                }
+                if let Some(b) = body
+                    && headings.iter().flatten().count() < 2
+                {
+                    let level = (levels.len() as u8 + 1).min(6);
+                    for i in bold_headings(&ex.units, b) {
+                        if headings[i].is_none() {
+                            bold += 1;
+                            headings[i] = Some(Heading {
+                                level,
+                                inferred: true,
+                            });
+                        }
                     }
                 }
             }
@@ -2750,6 +2837,7 @@ pub(crate) fn outline(ex: &mut Extraction, filename: &str) -> Outline {
         unmatched_bookmarks: if from_bookmarks { usable - matched } else { 0 },
         numbered,
         formatted,
+        bold,
         split,
         sections,
         by_page: false,
@@ -2838,6 +2926,7 @@ fn slide_outline(ex: &mut Extraction, filename: &str) -> Outline {
         unmatched_bookmarks: ex.bookmarks.len() - matched,
         numbered: 0,
         formatted: 0,
+        bold: 0,
         split: Some(1),
         sections,
         by_page: true,
@@ -4018,6 +4107,12 @@ pub(crate) fn build_bundle(
                         ));
                     }
                     text
+                } else if outline.bold > 0 {
+                    format!(
+                        "inferidos por tamaño de letra: {}; por su negrita, sin número ni tamaño mayor: {}",
+                        inferred.saturating_sub(outline.bold),
+                        outline.bold
+                    )
                 } else {
                     format!("inferidos por tamaño de letra: {inferred}")
                 }
@@ -5381,6 +5476,59 @@ mod tests {
         assert!(report.contains("imagen(es) repetidas"));
         // Las duraciones de cada diapositiva no son encabezados de página.
         assert!(md["contenido/seccion-001.md"].contains("7 min"));
+    }
+
+    #[test]
+    fn bold_headings_need_body_text_after_them() {
+        // Todo en el tamaño del texto (10 pt, en medios puntos 20); los títulos, en negrita.
+        let unit = |text: &str, bold: bool, x1: f32| {
+            let mut line = margin_line(text, 50.0, 100.0, 10.0);
+            line.bold = bold;
+            line.runs[0].bold = bold;
+            line.x1 = x1;
+            Unit {
+                kind: Kind::Para(layout::Para::new(line)),
+                from: 1,
+                to: 1,
+                boxes: Vec::new(),
+            }
+        };
+        let body = "Permission is hereby granted, free of charge, to any person obtaining a \
+                    copy of this software and associated documentation files.";
+        let title = |t: &str| unit(t, true, 250.0);
+        let text = || unit(body, false, 500.0);
+        let units = vec![
+            title("Acknowledgements"),
+            text(),
+            title("Adobe Systems ( epubcheck )"),
+            text(),
+            title("Peter Ammon ( HexFiend )"),
+            text(),
+            // Rótulo de un diagrama: le sigue su texto en minúscula.
+            title("Entrada"),
+            unit(
+                "lee el archivo y valida el formato del documento",
+                false,
+                400.0,
+            ),
+            // Frase en negrita que ocupa la línea entera.
+            unit(
+                "al usar el software, el usuario acepta los términos de",
+                true,
+                480.0,
+            ),
+            text(),
+            text(),
+            text(),
+        ];
+        assert_eq!(bold_headings(&units, 20), [0, 2, 4]);
+        // Con dos no hay estructura, y si la negrita es un tercio de los párrafos o más,
+        // es el texto.
+        assert!(bold_headings(&units[2..], 20).is_empty());
+        let mostly_bold: Vec<Unit> = (0..4)
+            .flat_map(|k| [title(&format!("Section {k}")), text()])
+            .collect();
+        assert!(bold_headings(&mostly_bold, 20).is_empty());
     }
 
     #[test]

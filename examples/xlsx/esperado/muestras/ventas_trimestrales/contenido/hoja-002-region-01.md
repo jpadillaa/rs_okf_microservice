@@ -1,6 +1,6 @@
 ---
 type: "Sheet Region"
-unit_id: "53426c2106c9bde44ebe63a6d569d083482b8773980202e102d9dfe54de13386/contenido/hoja-002-region-01.md"
+unit_id: "b40291676cbf89a42ceb264a78be56b3bff60ba996d768daac945895ec58fd41/contenido/hoja-002-region-01.md"
 parent: "contenido/hoja-002.md"
 title: "Tabla «TablaDetalle»"
 description: "Región A1:G301 de la hoja «Detalle» del libro ventas_trimestrales.xlsx: 300 filas de datos y 7 columnas, con datos completos en CSV."

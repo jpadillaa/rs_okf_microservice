@@ -476,3 +476,29 @@ Las bajadas de una décima se concentran en las páginas de autores y bibliograf
 - En la bibliografía IEEE, una referencia cuya línea termina en dos puntos se parte por la sangría francesa de la siguiente, y otras se unen con la vecina.
 - Los rótulos de un diagrama vectorial se escriben como párrafos sueltos, en el orden de su caja.
 - Una palabra compuesta partida al final de línea pierde el guion si no aparece entera en otra línea («decision-based» → «decisionbased»), como prevé la especificación.
+
+## PDF no vistos: ligaduras y títulos en negrita (perfil 1.27.0)
+
+**Fecha:** 2 de diciembre de 2026. **Originales:** cuatro PDF públicos que acompañan aplicaciones instaladas en macOS y que no se habían usado para ajustar el adaptador: unos agradecimientos de 231 páginas, una licencia multilingüe de 310 páginas (TextEdit y Quartz), otra de 94 páginas y unos agradecimientos de 61 páginas (Pages). No se versionan; se describen por su forma. Se convirtieron con el subcomando `convert`, sin OCR, con el binario de `main` (perfil 1.26.0) y con el del cambio.
+
+**Defectos.** Los cuatro terminaban `complete` y conservaban entre el 97,56 % y el 99,99 % de las palabras de pdfium, pero:
+
+- El Markdown contenía 2 373 ligaduras tipográficas (U+FB00 a U+FB06, como «ﬁ» en «modiﬁcation»). La cobertura no las veía porque normaliza en NFKC, pero un índice léxico no las encuentra al buscar «modification».
+- Los agradecimientos de 231 páginas salían como un solo concepto de 744 KB y sin ningún encabezado. Sus títulos («Nombre ( proyecto )», uno por componente) tienen el tamaño del texto, sin número y solo en negrita, y la inferencia solo miraba el tamaño y la numeración.
+
+**Cambios.** Las ligaduras se escriben como sus letras, que se reparten el ancho del glifo. Sin marcadores, numeración ni tamaños de título, los párrafos breves todo en negrita, del tamaño del texto y seguidos de texto corriente son encabezados (reglas en la [especificación, §5](../especificacion/ESPECIFICACION_OKF.md#5-reglas-por-formato)). Durante el ajuste se descartaron dos clases de falsos positivos: tres fragmentos de frase en negrita de línea completa, en chino y coreano, en la licencia de 94 páginas (una línea del título debe medir menos del 85 % de la más ancha de los tres párrafos siguientes) y los rótulos «Entrada», «Proceso» y «Salida» del diagrama de la muestra `figura_diagrama` (el texto que sigue no empieza en minúscula).
+
+| Original | Conceptos | Concepto mayor | Ligaduras | Encabezados |
+| --- | --- | --- | --- | --- |
+| Agradecimientos, 231 páginas | 1 → 230 | 744 KB → 135 KB | 1 114 → 0 | 0 → 230, solo por su negrita |
+| Licencia multilingüe, 310 páginas | 17 → 17 | 561 KB → 560 KB | 888 → 0 | 16, sin cambio |
+| Licencia, 94 páginas | 1 → 1 | 417 KB → 417 KB | 371 → 0 | 0 → 0 |
+| Agradecimientos, 61 páginas | 1 → 1 | 193 KB → 193 KB | 0 → 0 | 2, sin cambio |
+
+**Mediciones.** La cobertura de palabras de los agradecimientos de 231 páginas sube del 99,99 % al 100 %; las de los demás no cambian. Las 13 muestras y los originales reducidos del repositorio conservan su cobertura y sus bundles de referencia, las 10 muestras con referencia exacta su exactitud, y los siete originales privados, con el OCR activo y sus referencias revisadas, exactamente su completitud, orden, orden interno, contigüidad y estructura.
+
+**Pendiente.**
+
+- En los agradecimientos de 231 páginas quedan 37 títulos en negrita sin reconocer, sobre todo los que van seguidos de otro título o de una línea más estrecha que ellos.
+- Los agradecimientos de 61 páginas tienen dos encabezados por tamaño, lo que basta para no buscar títulos en negrita, y sus 53 líneas en negrita siguen sin estructura.
+- La licencia de 94 páginas y la parte inicial de la multilingüe (las 67 primeras páginas en un concepto) siguen sin dividirse: sus títulos no tienen una forma que las reglas distingan del texto.

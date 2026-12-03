@@ -1,6 +1,6 @@
 ---
 type: "Source Section"
-unit_id: "6ceac7f80752758efc9b2187613136981ccb3734ce8b200080696bb2688f702e/contenido/seccion-001.md"
+unit_id: "125cd42fa1456d8045687ee12ff28e6be1ca259b9ff76f32b5c3d54780abac09/contenido/seccion-001.md"
 parent: "documento.md"
 next: "contenido/seccion-002.md"
 title: "Semana 1: Fundamentos, arquitectura y configuración del entorno"
