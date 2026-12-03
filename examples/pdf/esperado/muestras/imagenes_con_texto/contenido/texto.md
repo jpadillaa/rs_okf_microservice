@@ -1,6 +1,6 @@
 ---
 type: "Source Text"
-unit_id: "d0ca65cc67a04bcf9d5aafbca4e65e8135835423bbebbc1b2cf306ba9d69697e/contenido/texto.md"
+unit_id: "431e7a6b7cf3834c4504c16622c4180122ee70860455bd2ff8aaed6a70344bb9/contenido/texto.md"
 parent: "documento.md"
 title: "Anexo de capturas"
 description: "Texto completo de imagenes_con_texto.pdf. Este anexo reúne capturas de pantalla de otros documentos de prueba. Su texto solo está en las imágenes."

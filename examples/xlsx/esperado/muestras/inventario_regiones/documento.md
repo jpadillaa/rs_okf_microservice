@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "dd9a62054b44c5abd42f8edac32bd3fa94d0efc30e8c1dcc36986170f8517e79/documento.md"
+unit_id: "57a887b0a05b1ddf357616ed979fe2ab06bf81a26891ce238702362ceb7cd881/documento.md"
 title: "Inventario por almacén"
 description: "Libro inventario_regiones.xlsx convertido a conceptos OKF por hojas y regiones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.25.0"
+profile_version: "1.26.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "dd9a62054b44c5abd42f8edac32bd3fa94d0efc30e8c1dcc36986170f8517e79"
+conversion_id: "57a887b0a05b1ddf357616ed979fe2ab06bf81a26891ce238702362ceb7cd881"
 source_file:
   path: "references/original.xlsx"
   sha256: "9c522156b40fd3386cf9fdf9c237f544387ffa0e46d973d806c7398a34b2715d"
