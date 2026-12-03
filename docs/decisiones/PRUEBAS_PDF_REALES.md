@@ -499,6 +499,23 @@ Las bajadas de una décima se concentran en las páginas de autores y bibliograf
 
 **Pendiente.**
 
-- En los agradecimientos de 231 páginas quedan 37 títulos en negrita sin reconocer, sobre todo los que van seguidos de otro título o de una línea más estrecha que ellos.
-- Los agradecimientos de 61 páginas tienen dos encabezados por tamaño, lo que basta para no buscar títulos en negrita, y sus 53 líneas en negrita siguen sin estructura.
+- Los títulos en negrita sin reconocer de los dos agradecimientos se tratan en el perfil 1.28.0 (siguiente apartado).
 - La licencia de 94 páginas y la parte inicial de la multilingüe (las 67 primeras páginas en un concepto) siguen sin dividirse: sus títulos no tienen una forma que las reglas distingan del texto.
+
+### Títulos en negrita restantes (perfil 1.28.0)
+
+**Fecha:** 2 de diciembre de 2026. Mismos originales y método, con el binario del perfil 1.27.0 y el del cambio.
+
+**Causas.** Los títulos sin reconocer de los dos agradecimientos van casi siempre seguidos de una línea corta («Copyright …», «MIT License»): la regla medía el título contra la línea más ancha de los tres párrafos siguientes y exigía que el siguiente fuera más largo que él. Otros terminan en dos puntos en mayúsculas. En los agradecimientos de 61 páginas, además, dos encabezados por tamaño bastaban para no buscar títulos en negrita.
+
+**Cambios.** El ancho de referencia es el mayor entre las líneas de los tres párrafos siguientes y el ancho habitual del texto (percentil 90 de las líneas que no van en negrita); la longitud del título se compara con la de esos tres párrafos juntos; un título sin minúsculas puede terminar en dos puntos, y los títulos en negrita se buscan aunque haya encabezados por tamaño, un nivel por debajo de ellos (sin marcadores ni numeración, como antes).
+
+| Original | Conceptos | Concepto mayor | Encabezados por negrita | Líneas en negrita sin reconocer |
+| --- | --- | --- | --- | --- |
+| Agradecimientos, 231 páginas | 230 → 243 | 135 KB → 135 KB | 230 → 243 | 38 → 25 |
+| Agradecimientos, 61 páginas | 1 → 50 | 193 KB → 23 KB | 0 → 49 | 53 → 4 |
+| Licencias de 310 y 94 páginas | sin cambio | sin cambio | 0 → 0 | sin cambio |
+
+**Mediciones.** Sin cambios en la cobertura de las muestras y los originales reducidos del repositorio, en la exactitud de las muestras con referencia exacta ni en los encabezados de los siete originales privados (ninguno gana títulos por negrita). Los bundles de referencia solo cambian en `profile_version`, `conversion_id` y `unit_id`.
+
+**Pendiente.** Quedan 25 líneas en negrita en los agradecimientos de 231 páginas: títulos casi tan anchos como el texto (listas largas de autores o proyectos), cierres como «END OF TERMS AND CONDITIONS» seguidos de otro título y títulos en mayúsculas y minúsculas que terminan en dos puntos. En los de 61 páginas quedan 4, entre ellos el primero del documento.

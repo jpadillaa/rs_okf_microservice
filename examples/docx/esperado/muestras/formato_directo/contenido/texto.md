@@ -1,6 +1,6 @@
 ---
 type: "Source Text"
-unit_id: "27bfbd085ee9dfc5ba245035ddb5d4ef75404e06b8f9422aec5ff1dcf7a4ac8b/contenido/texto.md"
+unit_id: "bf245e0ee860e866d188bc014f4289f8b5b8f752e4eb93be02011e508bb9e926/contenido/texto.md"
 parent: "documento.md"
 title: "Manual de operación del laboratorio"
 description: "Texto completo de formato_directo.docx. Este manual describe los procedimientos de seguridad, mantenimiento y registro del laboratorio de cómputo. Se aplica a todo el personal y a los estudiantes que…"

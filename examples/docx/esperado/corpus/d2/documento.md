@@ -1,6 +1,6 @@
 ---
 type: "Source Document"
-unit_id: "f0fa5032f44d1739ea5c16fd27f47a4be54bb675be49ddb62986c66ddcb3bca8/documento.md"
+unit_id: "6cdf6d70b8b800884209fce1d79c5650a8a26bb6629b9de175f5335ee6e9159d/documento.md"
 title: "Tarea No. 2 - Evaluación estratégica de alternativas de aprovisionamiento de GenAI"
 description: "Documento fuente d2.docx convertido a conceptos OKF por secciones."
 sources:
@@ -11,10 +11,10 @@ generated:
   at: "<generado>"
 converter_version: "0.1.0"
 converter_commit: "<commit>"
-profile_version: "1.27.0"
+profile_version: "1.28.0"
 conversion_settings: {}
 settings_sha256: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-conversion_id: "f0fa5032f44d1739ea5c16fd27f47a4be54bb675be49ddb62986c66ddcb3bca8"
+conversion_id: "6cdf6d70b8b800884209fce1d79c5650a8a26bb6629b9de175f5335ee6e9159d"
 source_file:
   path: "references/original.docx"
   sha256: "e7f8806c591ab9b085feb2606bd46ae24d8a260ff2fae50eee09f82542a4f0f0"

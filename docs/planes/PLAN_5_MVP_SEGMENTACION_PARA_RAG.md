@@ -2,7 +2,7 @@
 
 **Estado al 19 de noviembre de 2026.** Plan propuesto. Las siete etapas están pendientes.
 
-**Objetivo.** Entregar un microservicio que reciba por HTTP un bundle OKF publicado y devuelva fragmentos cuya evidencia pueda localizarse en el original. El MVP implementará el contrato `1.0`, los perfiles documentales `1.24.0`, `1.25.0`, `1.26.0` y `1.27.0` y la estrategia `estructura-1` para PDF, DOCX, PPTX y XLSX. La entrega termina en el ZIP verificado que recibe el cliente de ingesta. La creación del índice y la evaluación de recuperación pertenecen a la siguiente fase del pipeline. [Especificación del MVP](../especificacion/SEGMENTACION_PARA_RAG.md) · [Arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md)
+**Objetivo.** Entregar un microservicio que reciba por HTTP un bundle OKF publicado y devuelva fragmentos cuya evidencia pueda localizarse en el original. El MVP implementará el contrato `1.0`, los perfiles documentales `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` y la estrategia `estructura-1` para PDF, DOCX, PPTX y XLSX. La entrega termina en el ZIP verificado que recibe el cliente de ingesta. La creación del índice y la evaluación de recuperación pertenecen a la siguiente fase del pipeline. [Especificación del MVP](../especificacion/SEGMENTACION_PARA_RAG.md) · [Arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md)
 
 ## Secuencia de implementación
 
