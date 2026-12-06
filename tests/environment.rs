@@ -60,16 +60,26 @@ async fn worker_refuses_to_start_with_ocr_enabled_and_no_models() {
     let root = tmp.path().join("datos");
     fs::create_dir(&root).unwrap();
     let db = support::pool(&root).await;
-    let run = |enabled: &str| {
+    let run_model = |enabled: &str, model: &str| {
         Command::new(BIN)
             .args(["worker", "--once"])
             .env("OKF_DATABASE_URL", support::database_url(&root))
             .env("OKF_DATA_DIR", &root)
             .env("OKF_OCR_ENABLED", enabled)
+            .env("OKF_OCR_MODEL", model)
             .env("OKF_OCR_MODELS_DIR", tmp.path().join("sin-modelos"))
             .output()
             .unwrap()
     };
+    let run = |enabled: &str| run_model(enabled, "mobile");
+    // Con el modelo de servidor, el mensaje nombra su detección y cómo obtenerla.
+    let output = run_model("true", "server");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains("det-server.onnx") && stderr.contains("--server"),
+        "{stderr}"
+    );
     let output = run("true");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success());
@@ -112,6 +122,11 @@ fn conversion_threads_and_cpu_limit_are_validated() {
             "OKF_CONVERSION_THREADS no es un número válido",
         ),
         ("OKF_MAX_CPU_S", "0", "OKF_MAX_CPU_S debe ser mayor que 0"),
+        (
+            "OKF_OCR_MODEL",
+            "grande",
+            "OKF_OCR_MODEL debe ser mobile o server",
+        ),
     ] {
         let output = run(name, value);
         assert!(!output.status.success(), "{name}={value}");

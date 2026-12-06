@@ -1076,7 +1076,7 @@ pub(crate) fn extract(
                 continue;
             }
             let loaded = engine.get_or_insert_with(|| {
-                ocr::Engine::load(&cfg.ocr.models_dir).map_err(|e| e.to_string())
+                ocr::Engine::load(&cfg.ocr.models_dir, cfg.ocr.model).map_err(|e| e.to_string())
             });
             let loaded = match loaded {
                 Ok(engine) => &*engine,
@@ -1366,7 +1366,9 @@ pub(crate) fn extract(
             })
             .collect();
         if plans.iter().any(|x| !x.ocr.is_empty()) && engine.is_none() {
-            engine = Some(ocr::Engine::load(&cfg.ocr.models_dir).map_err(|e| e.to_string()));
+            engine = Some(
+                ocr::Engine::load(&cfg.ocr.models_dir, cfg.ocr.model).map_err(|e| e.to_string()),
+            );
         }
         let ocr_engine = match &engine {
             Some(Ok(e)) => Ok(e),
@@ -5760,6 +5762,32 @@ mod tests {
             }
         }
         words
+    }
+
+    #[test]
+    fn server_ocr_model_reads_the_scanned_sample_with_its_own_detection() {
+        let Some(cfg) = ocr::test_config_with(ocr::OcrModel::Server) else {
+            return;
+        };
+        let (state, md, _) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        assert_eq!(state, "complete", "{}", md["conversion-report.md"]);
+        // La huella declarada es la de la detección de servidor.
+        let det = std::fs::read(cfg.ocr.models_dir.join("det-server.onnx")).unwrap();
+        let fm = crate::bundle::frontmatter(&md["documento.md"]).unwrap();
+        assert_eq!(
+            fm["conversion_settings"]["ocr"]["det_sha256"].as_str(),
+            Some(crate::bundle::hex(&sha2::Sha256::digest(&det)).as_str())
+        );
+        let all: String = md
+            .iter()
+            .filter(|(name, _)| name.starts_with("contenido/"))
+            .map(|(_, text)| text.as_str())
+            .collect();
+        // Las viñetas y los números de lista, que esta detección separa de su línea, no
+        // forman una tabla y conservan la lista.
+        assert!(!all.contains("| --- |"), "{all}");
+        assert!(all.contains("1. El servicio de catálogo guarda la descripción"));
+        assert!(all.contains("- Capacitación de los responsables de cada sede."));
     }
 
     #[test]

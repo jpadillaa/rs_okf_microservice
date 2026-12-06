@@ -111,3 +111,22 @@ grep -qx 'document_key: "smoke:ocr/1"' <<<"$document"
 grep -qxF 'access: "{\"grupos\": [\"smoke\"]}"' <<<"$document" ||
     { echo "access no llegó al bundle:" >&2; grep -n '^access\|^document_key' <<<"$document" >&2; exit 1; }
 echo "trabajo $id: OCR complete, bundle descargado y validado"
+
+# Detección de servidor (OKF_OCR_MODEL=server): la imagen la incluye y cabe en la
+# memoria que el modelo suma por defecto, con RLIMIT_AS y Landlock.
+id=$(curl -sf -F "document_key=smoke:ocr/2" -F "file=@examples/pdf/muestras/escaneado_ocr.pdf" \
+    "http://127.0.0.1:$port/jobs" | jq -r .job_id)
+docker run --rm --network "$network" --env-file "$data/service.env" -e OKF_OCR_ENABLED=true \
+    -e OKF_OCR_MODEL=server -v "$volume:/data" "$image" worker --once
+job=$(curl -sf "http://127.0.0.1:$port/jobs/$id")
+[[ $(jq -r .status <<<"$job") == complete ]] || { echo "OCR server: $job" >&2; exit 1; }
+curl -sf -o "$data/$id.zip" "http://127.0.0.1:$port/jobs/$id/bundle"
+chmod 644 "$data/$id.zip"
+docker run --rm --network none -v "$data:/data:ro" "$image" validate "/data/$id.zip"
+document=$(unzip -p "$data/$id.zip" documento.md)
+pinned=$(awk '$1 == "det-server.onnx" { print $3 }' tools/ocr_models.sh)
+grep -qx "    det_sha256: \"$pinned\"" <<<"$document" ||
+    { echo "OCR server: la huella de det-server.onnx no es la fijada ($pinned)" >&2; exit 1; }
+content=$(unzip -p "$data/$id.zip" 'contenido/*.md')
+grep -q "anonimizada" <<<"$content"
+echo "trabajo $id: OCR server complete, bundle descargado y validado"

@@ -21,6 +21,7 @@ Modelos, de [monkt/paddleocr-onnx](https://huggingface.co/monkt/paddleocr-onnx) 
 | `det.onnx` | Detección PP-OCRv3 móvil | 2,4 MB | `ee40e800…b935` |
 | `rec.onnx` | Reconocimiento latino PP-OCRv5 móvil (32 idiomas, español incluido) | 7,9 MB | `614ffc2d…4409` |
 | `dict.txt` | Diccionario de 502 caracteres (tildes, ñ, ¿ y ¡) | 1,6 KB | `3c0a8a79…13ff` |
+| `det-server.onnx` | Detección PP-OCRv5 de servidor, solo con `OKF_OCR_MODEL=server` (§7) | 88 MB | `61824840…0133` |
 
 `tools/ocr_models.sh` y el `Dockerfile` fijan la URL y la huella completas. La imagen copia también la ficha del repositorio (origen y licencia) y el texto de la licencia Apache-2.0 junto a los modelos.
 
@@ -29,7 +30,7 @@ Modelos, de [monkt/paddleocr-onnx](https://huggingface.co/monkt/paddleocr-onnx) 
 - **pdf_oxide con ONNX Runtime** (función `ocr`): más rápido, pero carga una biblioteca C++ nativa que habría que llevar a la imagen mínima y abrir dentro del hijo aislado, con efecto sobre Landlock y `RLIMIT_AS`.
 - **Tesseract:** muy maduro para texto impreso en español, pero exige instalar Tesseract, Leptonica y sus bibliotecas en la imagen mínima y ejecutar otro programa desde el hijo, que Landlock y seccomp restringen.
 - **`ocrs`:** Rust puro y ligero, pero entrenado sobre todo en inglés.
-- **Detección PP-OCRv5 móvil** (4,8 MB): la misma exactitud que la v3 en las pruebas, con el doble de tamaño. La detección v5 de servidor ocupa 88 MB.
+- **Detección PP-OCRv5 móvil** (4,8 MB): la misma exactitud que la v3 en las pruebas, con el doble de tamaño. La detección v5 de servidor (88 MB) es opcional desde el 6 de diciembre (§7).
 
 ## 3. Ajustes medidos
 
@@ -135,3 +136,45 @@ Con 4 hilos, la memoria se estabiliza en unos 1 800 MB desde el primer minuto: e
 - El texto dibujado como trazos vectoriales, sin capa de texto ni imagen, no se transcribe.
 - Un pánico dentro del OCR termina la conversión como fallo permanente, igual que cualquier pánico del conversor.
 - Una página con un número de página digital añadido sobre el escaneo (por ejemplo, un sello Bates) tiene texto propio, no se clasifica como escaneo y no se transcribe.
+
+## 7. Detección de servidor (`OKF_OCR_MODEL`)
+
+**Fecha:** 6 de diciembre de 2026. `OKF_OCR_MODEL=server` sustituye la detección móvil v3 por la PP-OCRv5 de servidor (`det-server.onnx`, del mismo repositorio y revisión que los demás modelos). El reconocimiento, el diccionario y el resto del proceso (§3 y §5) no cambian. `mobile` sigue siendo el valor por defecto y su resultado es idéntico al anterior. tract carga el modelo sin cambios en el código; la huella declarada en `conversion_settings.ocr.det_sha256` es la de la detección usada, así que los bundles de uno y otro modelo se distinguen.
+
+**Por qué no más modelos.** El repositorio tiene también modelos de preprocesado: orientación de la página (90° y 180°), orientación de la línea y enderezado de fotografías de documentos (UVDoc). No se han medido. Atacarían los escaneos girados o fotografiados que el plan 1, R6, aún no cubre, y quedan como siguiente paso. No hay un reconocimiento latino de servidor: el de `chinese` (84 MB) no cubre bien las tildes ni la ñ.
+
+**Viñetas.** La detección de servidor separa en una caja propia cada viñeta y cada número de lista. Reconocidas solas, las viñetas salían como «-», «–» o «c», y la maquetación las tomaba por la primera columna de una tabla: la muestra escaneada tenía una tabla falsa. Con este modelo, una caja no más ancha que 1,5 alturas, seguida en la misma fila por otra a no más de 2 alturas, se une a ella antes del reconocimiento. Además, con este modelo el reconocedor lee a veces el número de una lista pegado a la primera palabra («1.El»); un número de una a tres cifras seguido de punto o paréntesis y de una letra se separa con un espacio, para que la línea siga siendo un elemento de lista. Con la detección móvil no se aplica ninguna de las dos correcciones: la unión: empeoraba el orden de un escaneo degradado a dos columnas del 92,7 % al 86,2 %.
+
+**Medición.** macOS arm64, binario de `--release`, 4 hilos de conversión y OCR activo. Las referencias son las exactas de las muestras y las revisadas de los originales privados (`datos_de_prueba/referencias/`). Además de las muestras, se generaron fuera del repositorio dos copias escaneadas de tres documentos: **media**, a 150 DPI, girada 0,8°, con grano, desenfoque y JPEG de calidad 55, y **dura**, a 110 DPI, girada 2,5°, con el doble de grano, más desenfoque y JPEG de calidad 35. Cifras de exactitud ([exactitud](EXACTITUD_DEL_TEXTO.md)): completitud, orden y contigüidad.
+
+| Documento | `mobile` | `server` | Tiempo | Pico de memoria |
+| --- | --- | --- | ---: | ---: |
+| Escaneo real de una página | 97,5 · 100 · 96,2 | **100 · 100 · 100** | 2,5 s → 8,4 s | 386 MB → 2 319 MB |
+| `escaneado_ocr` (muestra) | 100 · 100 · 100 | 100 · 100 · 100 | 6,8 s → 13,3 s | 746 MB → 2 213 MB |
+| `p1` (texto de 24 imágenes) | 98,9 · 86,0 · 92,1 | 98,9 · 86,0 · 92,2 | 11 s → 75 s | 1 584 MB → 3 525 MB |
+| `articulo_columnas`, media | 99,0 · 98,8 · 96,0 | 99,2 · 98,8 · 96,4 | 5,6 s → 14 s | 935 MB → 2 970 MB |
+| `articulo_columnas`, dura | 89,1 · 92,7 · 81,4 | **96,4 · 98,8 · 91,8** | 5,0 s → 13 s | 883 MB → 3 335 MB |
+| `p4`, media (8 páginas) | 98,9 · 100 · 98,6 | 98,9 · 100 · 98,5 | 23 s → 52 s | 1 147 MB → 3 486 MB |
+| `p4`, dura | 96,3 · 99,0 · 94,6 | **98,5 · 99,8 · 97,7** | 24 s → 47 s | 1 120 MB → 3 858 MB |
+| `p2`, media (dos columnas, 9 páginas) | 96,8 · 82,1 · 92,9 | **98,7 · 98,6 · 97,3** | 45 s → 56 s | 1 141 MB → 3 907 MB |
+| `p2`, dura | 78,1 · 90,8 · 71,7 | 78,2 · 89,0 · 71,1 | 39 s → 48 s | 1 126 MB → 3 430 MB |
+
+`escaneado_mixto` e `imagenes_con_texto` quedan al 100 % con los dos. En estructura, la muestra escaneada pasa de dos tercios a todos los niveles de encabezado correctos y conserva dos tercios de los elementos de lista. Los escaneos degradados ganan elementos de lista (`articulo_columnas` y `p2`).
+
+**Lectura.** El modelo de servidor mejora donde la detección móvil une o parte líneas: escaneos torcidos, con ruido o de baja resolución, y páginas a dos columnas, donde el orden de `p2` sube 16,5 puntos. En escaneos limpios ambos leen lo mismo. Donde el límite está en el reconocimiento, como la página más densa de `p2` a 110 DPI (28 % de completitud con los dos), no ayuda. Cuesta de 1,2 a 2,6 veces el tiempo en los escaneos y hasta 6,7 veces en el texto de muchas imágenes pequeñas (`p1`), porque cada lienzo pasa por un detector mucho mayor. La memoria se multiplica por tres: los 88 MB del modelo y, sobre todo, sus mapas intermedios a 960 px.
+
+**Memoria por defecto.** En macOS, con 4 hilos, los picos de la tabla llegan a 3,9 GB. En el contenedor Linux (Docker Desktop, aarch64), con un hilo, que es el valor por defecto, y las restricciones del hijo, los picos de la conversión son estos:
+
+| Documento | `mobile` | `server` |
+| --- | ---: | ---: |
+| `escaneado_ocr` | 418 MB | 1 152 MB |
+| `p4`, dura | 450 MB | 1 178 MB |
+| `p2`, media | 547 MB | 1 246 MB |
+| `p1` (24 imágenes) | 589 MB | 1 603 MB |
+
+Por eso, con `server`, `OKF_OCR_MEMORY_MB` vale por defecto 1536: con los 500 MB de `OKF_MAX_MEMORY_MB`, el límite es de 2036 MB. Se comprobó con `RLIMIT_AS` activo: `p1` (1 615 MB) y `p2` media (1 236 MB) salen `complete`. Si se declara, el valor rige para los dos modelos, y el worker avisa al arrancar si es menor que el del modelo elegido. Con más hilos de conversión hay que subirlo, como con `mobile` (§5). Con un hilo, `p1` tardó 255 s en el contenedor: con el plazo por defecto de 300 s, el OCR dejaría de empezar imágenes a los 200 s y el bundle saldría `partial`. Con `server` conviene subir `OKF_CONVERSION_TIMEOUT_S`.
+
+La imagen crece 88 MB, de 10 a 98 MB de modelos, porque incluye siempre la detección de servidor. Así, cambiar de modelo solo exige cambiar la variable.
+
+**Cuándo usarlo.** Para lotes de escaneos de calidad dudosa o a varias columnas, con memoria y plazo de sobra. Para documentos digitales con capturas, o escaneos limpios, `mobile` da el mismo texto en mucho menos tiempo.
+

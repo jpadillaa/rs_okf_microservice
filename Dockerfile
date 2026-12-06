@@ -46,13 +46,16 @@ RUN apt-get update \
 
 FROM ${ASSETS_IMAGE} AS ocr-models
 # Modelos del OCR local (PaddleOCR en ONNX, Apache-2.0), fijados por revisión y SHA-256
-# como en tools/ocr_models.sh; se usan solo con OKF_OCR_ENABLED=true. La ficha del
+# como en tools/ocr_models.sh; se usan solo con OKF_OCR_ENABLED=true. det-server.onnx es
+# la detección de OKF_OCR_MODEL=server. La ficha del
 # repositorio declara el origen y la licencia, cuyo texto acompaña a los modelos.
 # Los permisos se fijan aquí: `ADD --chmod` los aplicaría también a los directorios
 # padre que crea, y el UID 10001 no podría recorrerlos.
 ARG OCR_MODELS=https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65
 ADD --checksum=sha256:ee40e80071ba3a320d4efda75f3e22047a7d049e9bf7bcaaf9daea23fc21b935 \
     ${OCR_MODELS}/detection/v3/det.onnx /ocr/det.onnx
+ADD --checksum=sha256:61824840edf6e74581898930b8091b1b2318f4b2705a2e8a40ad3de7ac480133 \
+    ${OCR_MODELS}/detection/v5/det.onnx /ocr/det-server.onnx
 ADD --checksum=sha256:614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409 \
     ${OCR_MODELS}/languages/latin/rec.onnx /ocr/rec.onnx
 ADD --checksum=sha256:3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff \

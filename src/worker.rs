@@ -96,8 +96,11 @@ const MAX_THREADS: usize = 64;
 pub struct OcrSettings {
     /// Aplicar OCR a las páginas escaneadas sin capa de texto (`OKF_OCR_ENABLED`).
     pub enabled: bool,
-    /// Directorio con `det.onnx`, `rec.onnx` y `dict.txt` (`OKF_OCR_MODELS_DIR`).
+    /// Directorio con los modelos: `rec.onnx`, `dict.txt` y la detección del modelo
+    /// elegido (`OKF_OCR_MODELS_DIR`).
     pub models_dir: PathBuf,
+    /// Modelo de detección: `mobile` o `server` (`OKF_OCR_MODEL`).
+    pub model: crate::pdf::ocr::OcrModel,
     /// Páginas máximas con OCR por documento; las demás quedan como vista
     /// (`OKF_OCR_MAX_PAGES`).
     pub max_pages: usize,
@@ -113,9 +116,10 @@ impl Default for OcrSettings {
         OcrSettings {
             enabled: false,
             models_dir: PathBuf::from("/usr/local/share/okf/ocr"),
+            model: crate::pdf::ocr::OcrModel::Mobile,
             max_pages: 40,
             max_images: 300,
-            memory_mb: 512,
+            memory_mb: crate::pdf::ocr::OcrModel::Mobile.default_memory_mb(),
         }
     }
 }
@@ -162,6 +166,10 @@ impl Config {
             }
         }
         let d = Config::default();
+        let model: crate::pdf::ocr::OcrModel = match std::env::var("OKF_OCR_MODEL") {
+            Ok(v) if !v.trim().is_empty() => v.parse()?,
+            _ => d.ocr.model,
+        };
         let c = Config {
             swagger_enabled: var("OKF_SWAGGER_ENABLED", d.swagger_enabled)
                 .map_err(|_| anyhow::anyhow!("OKF_SWAGGER_ENABLED debe ser true o false"))?,
@@ -199,9 +207,10 @@ impl Config {
                 models_dir: std::env::var_os("OKF_OCR_MODELS_DIR")
                     .map(PathBuf::from)
                     .unwrap_or(d.ocr.models_dir.clone()),
+                model,
                 max_pages: var("OKF_OCR_MAX_PAGES", d.ocr.max_pages)?,
                 max_images: var("OKF_OCR_MAX_IMAGES", d.ocr.max_images)?,
-                memory_mb: var("OKF_OCR_MEMORY_MB", d.ocr.memory_mb)?,
+                memory_mb: var("OKF_OCR_MEMORY_MB", model.default_memory_mb())?,
             },
             // Plazos internos y descriptores: fijos (arquitectura técnica, §5).
             ..d
@@ -649,6 +658,7 @@ async fn run_child(
         .env("OKF_MAX_IMAGE_PIXELS", a.cfg.max_image_pixels.to_string())
         .env("OKF_OCR_ENABLED", a.cfg.ocr.enabled.to_string())
         .env("OKF_OCR_MODELS_DIR", &a.cfg.ocr.models_dir)
+        .env("OKF_OCR_MODEL", a.cfg.ocr.model.name())
         .env("OKF_OCR_MAX_PAGES", a.cfg.ocr.max_pages.to_string())
         .env("OKF_OCR_MAX_IMAGES", a.cfg.ocr.max_images.to_string())
         .stdin(Stdio::null())
@@ -1287,8 +1297,21 @@ pub async fn worker(root: PathBuf, poll_ms: u64, once: bool) -> Result<()> {
     }
     crate::isolation::log_support();
     if a.cfg.ocr.enabled {
-        crate::pdf::ocr::check_models(&a.cfg.ocr.models_dir)?;
-        info!(dir = %a.cfg.ocr.models_dir.display(), "OCR local activo para las páginas PDF escaneadas");
+        crate::pdf::ocr::check_models(&a.cfg.ocr.models_dir, a.cfg.ocr.model)?;
+        info!(
+            dir = %a.cfg.ocr.models_dir.display(),
+            model = a.cfg.ocr.model.name(),
+            "OCR local activo para las páginas PDF escaneadas"
+        );
+        let needed = a.cfg.ocr.model.default_memory_mb();
+        if a.cfg.ocr.memory_mb < needed {
+            warn!(
+                model = a.cfg.ocr.model.name(),
+                memory_mb = a.cfg.ocr.memory_mb,
+                recommended_mb = needed,
+                "OKF_OCR_MEMORY_MB es menor que la memoria medida para este modelo; los PDF con OCR pueden fallar por el límite de memoria"
+            );
+        }
     }
     let maintenance = crate::retention::start(&a).await?;
     reconcile(&a).await?;
@@ -1397,9 +1420,12 @@ mod tests {
         assert_eq!(cfg.memory_limit_mb("a.pdf"), 1012);
         assert_eq!(cfg.memory_limit_mb("A.PDF"), 1012);
         assert_eq!(cfg.memory_limit_mb("a.docx"), 500);
-        let err = crate::pdf::ocr::check_models(std::path::Path::new("/nonexistent/okf-ocr"))
-            .unwrap_err()
-            .to_string();
+        let err = crate::pdf::ocr::check_models(
+            std::path::Path::new("/nonexistent/okf-ocr"),
+            crate::pdf::ocr::OcrModel::Mobile,
+        )
+        .unwrap_err()
+        .to_string();
         assert!(
             err.contains("OKF_OCR_MODELS_DIR") && err.contains("tools/ocr_models.sh"),
             "{err}"
