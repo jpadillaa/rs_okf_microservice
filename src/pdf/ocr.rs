@@ -13,8 +13,59 @@ use pdf_oxide::{
 };
 use std::path::Path;
 
-/// Archivos que debe contener `OKF_OCR_MODELS_DIR`.
-pub(crate) const MODEL_FILES: [&str; 3] = ["det.onnx", "rec.onnx", "dict.txt"];
+/// Modelo de detección del OCR (`OKF_OCR_MODEL`). El reconocimiento y su diccionario son
+/// los mismos en los dos; solo cambia la detección de las líneas.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OcrModel {
+    /// Detección PP-OCRv3 móvil (2,4 MB): el valor por defecto.
+    #[default]
+    Mobile,
+    /// Detección PP-OCRv5 de servidor (88 MB): lee mejor los escaneos degradados y a
+    /// varias columnas, con el doble de tiempo y unas tres veces la memoria.
+    Server,
+}
+
+impl OcrModel {
+    /// Nombre en `OKF_OCR_MODEL`.
+    pub fn name(self) -> &'static str {
+        match self {
+            OcrModel::Mobile => "mobile",
+            OcrModel::Server => "server",
+        }
+    }
+    /// Archivos que debe contener `OKF_OCR_MODELS_DIR`: detección, reconocimiento y
+    /// diccionario.
+    pub fn files(self) -> [&'static str; 3] {
+        let det = match self {
+            OcrModel::Mobile => "det.onnx",
+            OcrModel::Server => "det-server.onnx",
+        };
+        [det, "rec.onnx", "dict.txt"]
+    }
+    /// Memoria adicional del OCR, en MB, cuando `OKF_OCR_MEMORY_MB` no se declara.
+    pub fn default_memory_mb(self) -> u64 {
+        match self {
+            OcrModel::Mobile => 512,
+            OcrModel::Server => SERVER_MEMORY_MB,
+        }
+    }
+}
+
+impl std::str::FromStr for OcrModel {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        match s.trim() {
+            "mobile" => Ok(OcrModel::Mobile),
+            "server" => Ok(OcrModel::Server),
+            other => Err(anyhow!(
+                "OKF_OCR_MODEL debe ser mobile o server, no «{other}»"
+            )),
+        }
+    }
+}
+
+/// Memoria adicional por defecto con la detección de servidor (ver OCR local, §7).
+const SERVER_MEMORY_MB: u64 = 1536;
 /// Resolución de la página que se reconoce.
 const DPI: f32 = 200.0;
 /// Lado mayor de la imagen reconocida: acota la memoria en páginas grandes
@@ -54,37 +105,43 @@ pub(crate) struct Engine {
     detector: TextDetector,
     recognizer: TextRecognizer,
     min_confidence: f32,
+    model: OcrModel,
 }
 
 impl Engine {
-    pub(crate) fn load(dir: &Path) -> Result<Self> {
+    pub(crate) fn load(dir: &Path, model: OcrModel) -> Result<Self> {
         let config = OcrConfig::default();
-        let detector = TextDetector::new(dir.join("det.onnx"), config.clone())
+        let [det, rec, dict] = model.files();
+        let detector = TextDetector::new(dir.join(det), config.clone())
             .map_err(|e| anyhow!("no se pudo cargar el modelo de detección del OCR: {e}"))?;
-        let recognizer =
-            TextRecognizer::new(dir.join("rec.onnx"), dir.join("dict.txt"), config.clone())
-                .map_err(|e| {
-                    anyhow!("no se pudo cargar el modelo de reconocimiento del OCR: {e}")
-                })?;
+        let recognizer = TextRecognizer::new(dir.join(rec), dir.join(dict), config.clone())
+            .map_err(|e| anyhow!("no se pudo cargar el modelo de reconocimiento del OCR: {e}"))?;
         Ok(Engine {
             detector,
             recognizer,
             min_confidence: config.rec_threshold,
+            model,
         })
     }
 }
 
 /// Comprueba al arrancar el worker que los modelos existen y se pueden cargar.
-pub fn check_models(dir: &Path) -> Result<()> {
-    for file in MODEL_FILES {
+pub fn check_models(dir: &Path, model: OcrModel) -> Result<()> {
+    for file in model.files() {
         let path = dir.join(file);
         anyhow::ensure!(
             path.is_file(),
-            "OKF_OCR_ENABLED=true, pero falta {} (OKF_OCR_MODELS_DIR); se obtiene con tools/ocr_models.sh",
-            path.display()
+            "OKF_OCR_ENABLED=true con OKF_OCR_MODEL={}, pero falta {} (OKF_OCR_MODELS_DIR); se obtiene con tools/ocr_models.sh{}",
+            model.name(),
+            path.display(),
+            if model == OcrModel::Server {
+                " --server"
+            } else {
+                ""
+            }
         );
     }
-    Engine::load(dir)
+    Engine::load(dir, model)
         .map(drop)
         .with_context(|| format!("modelos de OCR inválidos en {}", dir.display()))
 }
@@ -266,10 +323,16 @@ type Recognized = (DetectedBox, String, f32, Option<f32>);
 /// Líneas detectadas en `image` y reconocidas, con su texto, su confianza y la altura de
 /// su tinta; solo las que superan el umbral de confianza del reconocedor y tienen texto.
 fn recognize(engine: &Engine, image: &DynamicImage) -> Result<Vec<Recognized>> {
-    let boxes = engine
+    let detected = engine
         .detector
         .detect(image)
         .map_err(|e| anyhow!("falló la detección de texto del OCR: {e}"))?;
+    // Solo la detección de servidor separa las viñetas; con la móvil, unir cajas
+    // estrechas empeoraba el orden de un escaneo degradado a dos columnas.
+    let boxes = match engine.model {
+        OcrModel::Server => joined(detected),
+        OcrModel::Mobile => detected,
+    };
     let chunk = boxes.len().div_ceil(THREADS).max(1);
     let recognized: Vec<Recognized> = std::thread::scope(|scope| {
         let workers: Vec<_> = boxes
@@ -286,7 +349,12 @@ fn recognize(engine: &Engine, image: &DynamicImage) -> Result<Vec<Recognized>> {
                                 .recognizer
                                 .recognize(&padded(&crop))
                                 .map_err(|e| anyhow!("falló el reconocimiento del OCR: {e}"))?;
-                            Ok((b.clone(), r.text, r.confidence, ink))
+                            let text = if engine.model == OcrModel::Server {
+                                spaced_marker(&r.text)
+                            } else {
+                                r.text
+                            };
+                            Ok((b.clone(), text, r.confidence, ink))
                         })
                         .collect::<Result<Vec<_>>>()
                 })
@@ -305,6 +373,73 @@ fn recognize(engine: &Engine, image: &DynamicImage) -> Result<Vec<Recognized>> {
         })
         .map(|(b, text, confidence, ink)| (b, text.trim().to_string(), confidence, ink))
         .collect())
+}
+
+/// Con la detección de servidor, una caja estrecha (no más ancha que `NARROW` alturas)
+/// seguida en la misma fila, a no más de `NEAR` alturas, por otra caja se une a ella.
+/// Esa detección separa las viñetas de su línea: reconocidas solas salían como «-», «–»
+/// o «c» y la maquetación las tomaba por la primera columna de una tabla.
+const NARROW: f32 = 1.5;
+const NEAR: f32 = 2.0;
+
+fn joined(mut boxes: Vec<DetectedBox>) -> Vec<DetectedBox> {
+    let rect = |b: &DetectedBox| {
+        let xs = b.polygon.map(|p| p[0]);
+        let ys = b.polygon.map(|p| p[1]);
+        let min = |v: [f32; 4]| v.into_iter().fold(f32::MAX, f32::min);
+        let max = |v: [f32; 4]| v.into_iter().fold(f32::MIN, f32::max);
+        (min(xs), min(ys), max(xs), max(ys))
+    };
+    let mut i = 0;
+    while i < boxes.len() {
+        let (l, t, r, b) = rect(&boxes[i]);
+        let h = (b - t).max(1.0);
+        let next = (r - l <= NARROW * h)
+            .then(|| {
+                boxes
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, other)| {
+                        let (ol, ot, _, ob) = rect(other);
+                        let overlap = b.min(ob) - t.max(ot);
+                        j != i
+                            && ol > r - 0.25 * h
+                            && ol - r <= NEAR * h.max(ob - ot)
+                            && overlap >= 0.5 * h.min(ob - ot)
+                    })
+                    .min_by(|x, y| rect(x.1).0.total_cmp(&rect(y.1).0))
+                    .map(|(j, _)| j)
+            })
+            .flatten();
+        match next {
+            Some(j) => {
+                let (ol, ot, or, ob) = rect(&boxes[j]);
+                let (l, t, r, b) = (l.min(ol), t.min(ot), r.max(or), b.max(ob));
+                boxes[j] = DetectedBox {
+                    polygon: [[l, t], [r, t], [r, b], [l, b]],
+                    confidence: boxes[j].confidence,
+                };
+                boxes.remove(i);
+                i = 0;
+            }
+            None => i += 1,
+        }
+    }
+    boxes
+}
+
+/// Con la detección de servidor, el reconocedor lee a veces el número de una lista pegado
+/// a la primera palabra («1.El»); sin espacio, la línea no se reconoce como elemento de
+/// lista.
+fn spaced_marker(text: &str) -> String {
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    let mut rest = text[digits..].chars();
+    match (rest.next(), rest.next()) {
+        (Some('.' | ')'), Some(c)) if (1..=3).contains(&digits) && c.is_alphabetic() => {
+            format!("{} {}", &text[..=digits], &text[digits + 1..])
+        }
+        _ => text.to_string(),
+    }
 }
 
 /// Caja de una línea detectada, en puntos de la página.
@@ -513,10 +648,17 @@ fn rotate(gray: &GrayImage, degrees: f32) -> GrayImage {
 /// La prueba del presupuesto de CPU restituye el límite que sale del plazo.
 #[cfg(test)]
 pub(crate) fn test_config() -> Option<crate::worker::Config> {
+    test_config_with(OcrModel::Mobile)
+}
+
+/// Como `test_config`, con el modelo `model` (`tools/ocr_models.sh --server` descarga el
+/// de servidor).
+#[cfg(test)]
+pub(crate) fn test_config_with(model: OcrModel) -> Option<crate::worker::Config> {
     let dir = std::env::var_os("OKF_OCR_MODELS_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| "models/ocr".into());
-    if !MODEL_FILES.iter().all(|f| dir.join(f).is_file()) {
+    if !model.files().iter().all(|f| dir.join(f).is_file()) {
         assert!(
             std::env::var_os("OKF_REQUIRE_OCR_MODELS").is_none(),
             "faltan los modelos de OCR en {}",
@@ -531,6 +673,7 @@ pub(crate) fn test_config() -> Option<crate::worker::Config> {
     let mut cfg = crate::worker::Config::default();
     cfg.ocr.enabled = true;
     cfg.ocr.models_dir = dir;
+    cfg.ocr.model = model;
     cfg.max_cpu_s = Some(24 * 3600);
     Some(cfg)
 }
@@ -568,6 +711,39 @@ mod tests {
             .collect();
         assert!(widths.iter().all(|w| w % WIDTH_STEP == 0));
         assert!(widths.len() <= 40, "{widths:?}");
+    }
+
+    #[test]
+    fn a_bullet_box_joins_the_line_that_follows_it() {
+        let rect = |l: f32, t: f32, r: f32, b: f32| DetectedBox {
+            polygon: [[l, t], [r, t], [r, b], [l, b]],
+            confidence: 0.9,
+        };
+        // Viñeta, su línea y, debajo, otra línea con su viñeta; una línea corta lejos
+        // de la anterior no se une.
+        let boxes = vec![
+            rect(100.0, 104.0, 112.0, 116.0),
+            rect(130.0, 100.0, 600.0, 120.0),
+            rect(100.0, 144.0, 112.0, 156.0),
+            rect(130.0, 140.0, 500.0, 160.0),
+            rect(900.0, 140.0, 920.0, 160.0),
+            rect(700.0, 200.0, 715.0, 220.0),
+        ];
+        let out: Vec<_> = joined(boxes).into_iter().map(|b| b.polygon).collect();
+        assert_eq!(
+            out,
+            [
+                rect(100.0, 100.0, 600.0, 120.0).polygon,
+                rect(100.0, 140.0, 500.0, 160.0).polygon,
+                rect(900.0, 140.0, 920.0, 160.0).polygon,
+                rect(700.0, 200.0, 715.0, 220.0).polygon,
+            ]
+        );
+        assert_eq!(spaced_marker("1.El servicio"), "1. El servicio");
+        assert_eq!(spaced_marker("12)Uno"), "12) Uno");
+        assert_eq!(spaced_marker("1. El"), "1. El");
+        assert_eq!(spaced_marker("3.5 kg"), "3.5 kg");
+        assert_eq!(spaced_marker("– Uno"), "– Uno");
     }
 
     #[test]

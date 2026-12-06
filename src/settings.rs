@@ -54,11 +54,11 @@ impl Settings {
                 .with("max_pages", cfg.ocr.max_pages)
                 .with("max_images", cfg.ocr.max_images)
                 .with("timeout_s", cfg.timeout.as_secs());
-            for (key, file) in [
-                ("det_sha256", "det.onnx"),
-                ("rec_sha256", "rec.onnx"),
-                ("dict_sha256", "dict.txt"),
-            ] {
+            let files = cfg.ocr.model.files();
+            for (key, file) in ["det_sha256", "rec_sha256", "dict_sha256"]
+                .into_iter()
+                .zip(files)
+            {
                 ocr = ocr.with(key, file_sha256(&cfg.ocr.models_dir.join(file)));
             }
         }

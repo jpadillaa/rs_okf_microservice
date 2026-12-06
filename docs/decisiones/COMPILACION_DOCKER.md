@@ -95,6 +95,17 @@ El ejecutable y los modelos (45 MB y 10,4 MB) son los mismos. La suma de las cap
 
 Opciones consideradas y no aplicadas: `lto = "fat"` con `codegen-units = 1` (no medida), `opt-level = "s"` global (restaría rendimiento al OCR y a la maquetación), `panic = "abort"` (el diseño trata los pánicos del hijo como fallo permanente con mensaje y ubicación), UPX (cada proceso hijo cargaría su copia entera en memoria), musl con base estática (casi el mismo tamaño que `scratch` con glibc, con riesgo en el asignador) y una variante sin OCR (unos 23 MB menos, pero exige una característica de Cargo).
 
+## Detección de servidor del OCR (6 de diciembre)
+
+La imagen incluye también `det-server.onnx`, la detección de `OKF_OCR_MODEL=server` ([OCR local, §7](OCR_LOCAL.md#7-detección-de-servidor-okf_ocr_model)), para que cambiar de modelo solo exija cambiar la variable. La capa de modelos pasa de 10,4 a 98,4 MB, y el ejecutable no cambia (45,5 MB). Comparada con la imagen anterior:
+
+| Medida | Antes | Con la detección de servidor |
+| --- | ---: | ---: |
+| Imagen local (`docker image inspect .Size`) | 89,0 MB | 256,2 MB |
+| Descarga comprimida (`docker save` con gzip) | 29,3 MB | 108,5 MB |
+
+El modelo apenas se comprime, así que la descarga crece casi lo mismo que la capa. `tools/smoke.sh` pasó entero, con una fase nueva que convierte la muestra escaneada con `OKF_OCR_MODEL=server` dentro de las restricciones del hijo y comprueba la huella de su detección.
+
 ## Verificación de CI y caché remota
 
 La [ejecución de `c4f76d9`](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/41833194408) construyó la imagen sin una caché Docker previa, convirtió y validó los cuatro formatos y exportó 42 objetos de caché, 922 359 565 bytes en total. Su job `test` falló antes de ejecutar pruebas al restaurar la caché Rust antigua y agotar el disco; el fallo motivó la configuración sin símbolos y el prefijo nuevo descritos arriba.

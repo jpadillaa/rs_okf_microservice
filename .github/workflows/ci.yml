@@ -55,7 +55,7 @@ jobs:
           path: models/ocr
           key: ocr-models-${{ hashFiles('tools/ocr_models.sh') }}
       - name: Modelos del OCR
-        run: tools/ocr_models.sh models/ocr
+        run: tools/ocr_models.sh --server models/ocr
       - name: Formato
         run: cargo fmt --check
       - name: Clippy
