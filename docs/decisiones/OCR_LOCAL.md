@@ -172,7 +172,18 @@ Con 4 hilos, la memoria se estabiliza en unos 1 800 MB desde el primer minuto: e
 | `p2`, media | 547 MB | 1 246 MB |
 | `p1` (24 imágenes) | 589 MB | 1 603 MB |
 
-Por eso, con `server`, `OKF_OCR_MEMORY_MB` vale por defecto 1536: con los 500 MB de `OKF_MAX_MEMORY_MB`, el límite es de 2036 MB. Se comprobó con `RLIMIT_AS` activo: `p1` (1 615 MB) y `p2` media (1 236 MB) salen `complete`. Si se declara, el valor rige para los dos modelos, y el worker avisa al arrancar si es menor que el del modelo elegido. Con más hilos de conversión hay que subirlo, como con `mobile` (§5). Con un hilo, `p1` tardó 255 s en el contenedor: con el plazo por defecto de 300 s, el OCR dejaría de empezar imágenes a los 200 s y el bundle saldría `partial`. Con `server` conviene subir `OKF_CONVERSION_TIMEOUT_S`.
+Por eso, con `server`, `OKF_OCR_MEMORY_MB` vale por defecto 1536: con los 500 MB de `OKF_MAX_MEMORY_MB`, el límite es de 2036 MB, por encima de todos los picos medidos. Ese límite lo vigila el worker sobre la memoria residente del hijo; `RLIMIT_AS`, el doble más 128 MB, solo frena una reserva desbocada. Si se declara, el valor rige para los dos modelos, y el worker avisa al arrancar si es menor que el del modelo elegido.
+
+Con 4 hilos de conversión, como en `.env.example`, los picos en el contenedor son estos:
+
+| Documento | `mobile` | `server` |
+| --- | ---: | ---: |
+| `escaneado_ocr` | 557 MB | 1 526 MB |
+| `p4`, dura | 947 MB | 2 785–3 246 MB |
+| `p2`, media | 983 MB | 2 999 MB |
+| `p1` (24 imágenes) | 1 320 MB | 3 632–3 765 MB |
+
+Con los 1500 MB de `OKF_MAX_MEMORY_MB` de `.env.example`, el valor por defecto de `server` deja el límite en 3036 MB, por debajo de esos picos. Con 4 hilos hay que declarar `OKF_OCR_MEMORY_MB=3072` (4572 MB en total). Los intervalos recogen ejecuciones repetidas del mismo documento. Con un hilo, `p1` tardó 255 s en el contenedor: con el plazo por defecto de 300 s, el OCR dejaría de empezar imágenes a los 200 s y el bundle saldría `partial`. Con `server` conviene subir `OKF_CONVERSION_TIMEOUT_S`.
 
 La imagen crece 88 MB, de 10 a 98 MB de modelos, porque incluye siempre la detección de servidor. Así, cambiar de modelo solo exige cambiar la variable.
 

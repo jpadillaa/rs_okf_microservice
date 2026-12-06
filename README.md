@@ -291,7 +291,7 @@ El acceso al servicio se limita a `127.0.0.1` en esta configuración, pensada pa
 
 API y worker usan la misma imagen `okf-microservice:local`; basta construirla una vez. BuildKit y `cargo-chef` reutilizan las dependencias cuando solo cambia el código.
 
-La imagen final parte de `scratch` (una imagen vacía) y contiene solo el binario sin símbolos, las tres bibliotecas del sistema que enlaza, una fuente, los certificados y los modelos OCR. Ejecuta como UID 10001 y no contiene shell ni gestor de paquetes. Ocupa unos 88 MB en disco y unos 29 MB al descargarla. Las imágenes base de compilación están fijadas por digest, que identifica su contenido exacto.
+La imagen final parte de `scratch` (una imagen vacía) y contiene solo el binario sin símbolos, las tres bibliotecas del sistema que enlaza, una fuente, los certificados y los modelos OCR. Ejecuta como UID 10001 y no contiene shell ni gestor de paquetes. Ocupa unos 256 MB en disco y unos 109 MB al descargarla; la mayor parte es la detección de servidor del OCR (88 MB), que la imagen incluye para poder elegir el modelo sin reconstruirla. Las imágenes base de compilación están fijadas por digest, que identifica su contenido exacto.
 
 El worker accede a PostgreSQL por una red interna. Cada conversión se ejecuta en un proceso separado, con límites de memoria y tiempo. En Linux, seccomp bloquea las conexiones de red del proceso de conversión y Landlock restringe las rutas a las que este puede acceder. El diagrama de esa frontera y el motivo de cada capa están en la [arquitectura técnica](docs/arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md#frontera-del-proceso-de-conversión-plan-2-c3-y-c4).
 
@@ -420,7 +420,8 @@ docker compose up -d --no-deps --force-recreate worker
 | `OKF_OCR_MAX_PAGES` | 40 | Máximo de páginas que se intentan transcribir por documento. |
 | `OKF_CONVERSION_TIMEOUT_S` | 300 segundos | Plazo de la conversión. El OCR deja de iniciar páginas al consumir dos tercios de ese plazo o del límite de CPU (`OKF_MAX_CPU_S`). |
 | `OKF_OCR_MAX_IMAGES` | 300 | Máximo de imágenes de contenido cuyo texto se transcribe por documento. |
-| `OKF_OCR_MEMORY_MB` | 512 MB | Memoria adicional al límite general cuando se convierte un PDF con OCR activo. |
+| `OKF_OCR_MEMORY_MB` | 512 MB con `mobile`, 1536 MB con `server` | Memoria adicional al límite general cuando se convierte un PDF con OCR activo. Si se declara, rige para los dos modelos. |
+| `OKF_OCR_MODEL` | `mobile` | Modelo de detección de las líneas: `mobile` o `server` (ver [Elegir el modelo de OCR](#elegir-el-modelo-de-ocr)). |
 
 Con el plazo inicial, el rendimiento medido permite unas 12–40 páginas, según su densidad.
 
@@ -432,11 +433,50 @@ Para usar OCR al ejecutar el binario en el equipo local, primero se descargan lo
 tools/ocr_models.sh
 ```
 
-Se guardan en `models/ocr`, la ruta de `OKF_OCR_MODELS_DIR` en `.env.example`. El script verifica sus huellas SHA-256 para comprobar que sean los archivos esperados. Con el OCR activo y sin modelos, el worker no arranca.
+Para usar `OKF_OCR_MODEL=server`, se añade la detección de servidor (88 MB):
+
+```bash
+tools/ocr_models.sh --server
+```
+
+Se guardan en `models/ocr`, la ruta de `OKF_OCR_MODELS_DIR` en `.env.example`. El script verifica sus huellas SHA-256 para comprobar que sean los archivos esperados. Con el OCR activo y sin los modelos del modelo elegido, el worker no arranca.
 
 El OCR está orientado a texto impreso en alfabeto latino. Sus mediciones, ajustes y límites están en [OCR local](docs/decisiones/OCR_LOCAL.md).
 
 </details>
+
+### Elegir el modelo de OCR
+
+El OCR tiene dos modelos para encontrar las líneas de texto de una página. El reconocimiento de las letras es el mismo en los dos.
+
+| Modelo | Cuándo conviene | Coste |
+| --- | --- | --- |
+| `mobile` (por defecto) | Escaneos limpios y documentos digitales con capturas o diagramas. | El menor: es el que se usa si no se declara nada. |
+| `server` | Escaneos torcidos, con ruido o de baja resolución, y páginas a dos o más columnas. | De 1,2 a 2,6 veces el tiempo en escaneos (hasta 6,7 en documentos con muchas imágenes pequeñas) y unas tres veces la memoria. |
+
+Con escaneos limpios los dos dan el mismo texto. Con escaneos degradados, `server` recupera más palabras y las ordena mejor: en un artículo a dos columnas, el orden de lectura pasó del 82 % al 99 %. Las mediciones completas están en [OCR local, §7](docs/decisiones/OCR_LOCAL.md#7-detección-de-servidor-okf_ocr_model).
+
+**Activar `server` en un despliegue con Docker Compose:**
+
+1. **Usar una imagen que lo incluya.** La imagen trae la detección de servidor desde el 6 de diciembre de 2026. Si la del despliegue es anterior, se reconstruye antes, como en [Detalles del despliegue](#servicio-completo-con-docker). Con una imagen anterior, el worker no arranca y su registro dice que falta `det-server.onnx`.
+2. **Elegir el modelo en `.env`:**
+
+   ```dotenv
+   OKF_OCR_MODEL=server
+   ```
+
+3. **Revisar la memoria del OCR.** `OKF_OCR_MEMORY_MB` vale 1536 por defecto con `server` (512 con `mobile`), pero solo si no está declarado. Un `.env` creado antes de este cambio puede traer `OKF_OCR_MEMORY_MB=512`, que se impone a ese valor y deja que las conversiones con OCR fallen por memoria. Hay que borrar esa línea o subir el valor. Al arrancar, el worker escribe un aviso en su registro si el valor declarado es menor que el del modelo elegido. El valor por defecto alcanza con un hilo de conversión (picos medidos de 1,2 a 1,6 GB). Cada hilo más suma la memoria de su motor: con los 4 hilos y los 1500 MB de `OKF_MAX_MEMORY_MB` de `.env.example`, los picos llegan a 3,8 GB, así que hay que declarar `OKF_OCR_MEMORY_MB=3072` (4572 MB en total).
+4. **Ampliar el plazo.** Como `server` tarda más, el presupuesto del OCR (dos tercios de `OKF_CONVERSION_TIMEOUT_S`) se agota antes. Un documento de 53 páginas con 24 imágenes tardó 255 s con un hilo: con el plazo por defecto de 300 s, el OCR dejaría de transcribir a los 200 s y el resultado saldría `partial`. `.env.example` trae ya 900 s; con escaneos largos conviene subir también `OKF_OCR_MAX_PAGES`, como se explica en [Límites del OCR](#ocr-de-pdf-escaneados).
+5. **Comprobar la memoria de Docker.** El límite de cada conversión es `OKF_MAX_MEMORY_MB` más `OKF_OCR_MEMORY_MB`. La máquina virtual de Docker Desktop necesita esa memoria más la de PostgreSQL y la API: con `server`, 4 hilos y 4572 MB por conversión, al menos unos 6 GB.
+6. **Recrear el worker** para que lea el `.env` nuevo; `docker compose restart` no lo recarga:
+
+   ```bash
+   docker compose up -d --no-deps --force-recreate worker
+   ```
+
+**Comprobar que está activo.** El registro del worker (`docker compose logs worker`) incluye `model="server"` en la línea «OCR local activo para las páginas PDF escaneadas». En cada bundle convertido con OCR, `conversion_settings.ocr.det_sha256` de `documento.md` es la huella de la detección usada: con `server` es la de `det-server.onnx` fijada en `tools/ocr_models.sh`. Así se distinguen los bundles de cada modelo.
+
+**Volver a `mobile`.** Se borra `OKF_OCR_MODEL` del `.env`, o se declara `OKF_OCR_MODEL=mobile`, y se recrea el worker. Los bundles ya publicados no cambian. Con `mobile`, el resultado es idéntico al de antes de existir esta opción.
 
 ## Resolución de problemas
 
@@ -448,6 +488,9 @@ El OCR está orientado a texto impreso en alfabeto latino. Sus mediciones, ajust
 | Swagger responde `404` | Revisar `OKF_SWAGGER_ENABLED` y recrear la API tras cambiar `.env`. |
 | Falta una operación nueva en Swagger | Reconstruir la imagen y recrear API y worker; el contenedor puede ejecutar una versión anterior. |
 | La descarga responde `410` | El trabajo expiró por la política de retención. |
+| El worker no arranca y su registro dice que falta `det-server.onnx` | `OKF_OCR_MODEL=server` con una imagen anterior a la detección de servidor: reconstruir la imagen o volver a `mobile` ([Elegir el modelo de OCR](#elegir-el-modelo-de-ocr)). Fuera de Docker: `tools/ocr_models.sh --server`. |
+| Con `server`, los PDF escaneados salen `failed` por memoria | `OKF_OCR_MEMORY_MB` declarado con un valor pensado para `mobile`, o pocos MB para los hilos de conversión: borrarlo o subirlo y recrear el worker. |
+| Con `server`, los PDF escaneados salen `partial` con páginas sin OCR | El presupuesto de tiempo se agota: subir `OKF_CONVERSION_TIMEOUT_S` (y `OKF_OCR_MAX_PAGES` si el informe lo indica). |
 
 ## PostgreSQL de prueba y configuración
 
