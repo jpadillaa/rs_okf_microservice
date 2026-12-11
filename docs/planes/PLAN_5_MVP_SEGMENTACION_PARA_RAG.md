@@ -2,7 +2,7 @@
 
 **Estado al 19 de noviembre de 2026.** Plan propuesto. Las siete etapas están pendientes.
 
-**Objetivo.** Entregar un microservicio que reciba por HTTP un bundle OKF publicado y devuelva fragmentos cuya evidencia pueda localizarse en el original. El MVP implementará el contrato `1.0`, los perfiles documentales `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` y la estrategia `estructura-1` para PDF, DOCX, PPTX y XLSX. La entrega termina en el ZIP verificado que recibe el cliente de ingesta. La creación del índice y la evaluación de recuperación pertenecen a la siguiente fase del pipeline. [Especificación del MVP](../especificacion/SEGMENTACION_PARA_RAG.md) · [Arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md)
+**Objetivo.** Entregar un microservicio que reciba por HTTP un bundle OKF publicado y devuelva fragmentos cuya evidencia pueda localizarse en el original. El MVP implementará el contrato `1.0`, los perfiles documentales `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` y la estrategia `estructura-2`, de padres e hijos con topes configurables, para PDF, DOCX, PPTX y XLSX. La estrategia plana `estructura-1` se sustituyó el 11 de diciembre de 2026, antes de empezar las etapas. La entrega termina en el ZIP verificado que recibe el cliente de ingesta. La creación del índice y la evaluación de recuperación pertenecen a la siguiente fase del pipeline. [Especificación del MVP](../especificacion/SEGMENTACION_PARA_RAG.md) · [Arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md)
 
 ## Secuencia de implementación
 
@@ -30,14 +30,15 @@ El primer hito observable es SEG3. El PDF `informe_tecnico` ya tiene un fragment
 
 ## SEG2. Implementar el motor común y el contrato de salida
 
-**Entrega.** Construir el inventario ordenado de unidades y el lector Markdown que asocia marcas al bloque antes de limpiarlo. Representar por separado el texto citable y los separadores de presentación. Implementar el corte, el cálculo de identidades y un solo escritor para `manifest.json`, `chunks.jsonl` y `conversion-report.md`. El verificador releerá la entrega antes de autorizar su devolución.
+**Entrega.** Construir el inventario ordenado de unidades y el lector Markdown que asocia marcas al bloque antes de limpiarlo. Representar por separado el texto citable y los separadores de presentación. Implementar la formación de padres e hijos, el cálculo de identidades, la lectura y validación de los topes desde el entorno o un archivo de variables, y un solo escritor para `manifest.json`, `parents.jsonl`, `chunks.jsonl` y `conversion-report.md`. El verificador releerá la entrega antes de autorizar su devolución.
 
 **Criterios de aceptación**
 
-- Con casos de párrafos, listas, tablas y código, el conteo ordinario coincide con `cl100k_base` de `tiktoken 0.9.0`. Probar entradas de 511, 512 y 513 tokens, acentos, caracteres multibyte y tokens especiales literales. Los cortes conservan el contenido sustantivo, la sangría del código y los límites de unidad, subsección y canal. Cada `text` tiene entre 1 y 512 tokens.
+- Con casos de párrafos, listas, tablas y código, el conteo ordinario coincide con `cl100k_base` de `tiktoken 0.9.0`. Probar entradas de un token menos, igual y uno más que cada tope, acentos, caracteres multibyte y tokens especiales literales. Los cortes conservan el contenido sustantivo, la sangría del código y los límites de unidad, subsección y canal. Cada padre tiene entre 1 token y `OKF_SEG_PARENT_MAX_TOKENS`, y cada hijo entre 1 y `OKF_SEG_CHILD_MAX_TOKENS`; los hijos de un padre cubren su texto citable sin solaparse.
+- Con los valores por defecto (2000 y 256) y con otros leídos de un archivo de variables, la entrega respeta los topes y los declara en `strategy_params`. Cambiar un tope cambia `strategy_sha256` y todos los identificadores. Un valor no entero, por debajo de 64 para el hijo, por encima de 512 para el hijo o fuera de 4 × hijo a 8000 para el padre impide arrancar.
 - Una nota `okf-generated` se excluye junto con su bloque. El mismo marcador dentro de código se conserva literalmente. Cada intervalo `[start_byte, end_byte)` selecciona el pasaje esperado en el UTF-8 del texto definitivo, incluso después de un corte.
-- Un lector de prueba independiente recalcula `bundle_sha256`, `result_id` y `chunk_id` conforme al contrato. Comprueba el orden y los ordinales desde 1 por unidad, la suma de recuentos, los tres archivos del ZIP y la igualdad byte a byte del informe.
-- Un caso por aviso comprueba `excluded_by_policy`, `no_text`, `coarse_citation` y `uncitable_text`. Solo el último produce `segmentation_status: partial`. Un origen `partial` conserva su `source_status` aunque se segmente todo el texto elegible. Una entrada válida sin texto produce un manifiesto con sus unidades y un JSONL de cero bytes.
+- Un lector de prueba independiente recalcula `bundle_sha256`, `strategy_sha256`, `result_id`, `parent_id` y `chunk_id` conforme al contrato. Comprueba el orden y los ordinales desde 1 por unidad, la suma de recuentos, que cada hijo resuelve a un padre de su unidad, los cuatro archivos del ZIP y la igualdad byte a byte del informe.
+- Un caso por aviso comprueba `excluded_by_policy`, `no_text`, `coarse_citation` y `uncitable_text`. Solo el último produce `segmentation_status: partial`. Un origen `partial` conserva su `source_status` aunque se segmente todo el texto elegible. Una entrada válida sin texto produce un manifiesto con sus unidades y dos JSONL de cero bytes.
 
 ## SEG3. Completar el primer recorrido HTTP con PDF
 
@@ -45,7 +46,7 @@ El primer hito observable es SEG3. El PDF `informe_tecnico` ya tiene un fragment
 
 **Criterios de aceptación**
 
-- Convertir `informe_tecnico.pdf` con la configuración de referencia, incluido el OCR desactivado. Enviar su ZIP a `POST /v1/segmentations` y obtener `200 application/zip`. El registro de `u-2` coincide con el ejemplo completo del contrato, incluido el intervalo `[0, 204)`, la caja de la página 1 y el `chunk_id`. [Pasaje PDF](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.md) · [Caja esperada](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.spans.json)
+- Convertir `informe_tecnico.pdf` con la configuración de referencia, incluido el OCR desactivado. Enviar su ZIP a `POST /v1/segmentations` y obtener `200 application/zip`. El registro de `u-2` coincide con el ejemplo completo del contrato, incluido el intervalo `[0, 204)`, la caja de la página 1, el `parent_id` y el `chunk_id` con los topes por defecto. [Pasaje PDF](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.md) · [Caja esperada](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.spans.json)
 - Un bloque que cruce dos páginas conserva ambas cajas al dividirse. Una transcripción identificada conserva la señal de OCR con su alcance original. Un escaneo solo visual con cero texto elegible devuelve cero fragmentos.
 - La API responde `415 unsupported_media_type` para un tipo incorrecto, `400 invalid_archive` para un ZIP ilegible y `422` con `unsupported_profile`, `unsupported_format` o `invalid_bundle` según el caso. Los errores tienen `code` y `message` en JSON. Un fallo de verificación previo a la descarga deja la salida privada.
 
