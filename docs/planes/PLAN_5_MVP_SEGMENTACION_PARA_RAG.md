@@ -1,6 +1,6 @@
 # Plan 5. Implementación del MVP de segmentación para RAG
 
-**Estado al 19 de noviembre de 2026.** Plan propuesto. Las siete etapas están pendientes.
+**Estado al 19 de noviembre de 2026.** Plan propuesto. Las ocho etapas están pendientes. El 12 de diciembre de 2026 se añadió SEG0: el segmentador vivirá en este repositorio, como un programa y una imagen aparte dentro de un workspace de Cargo.
 
 **Objetivo.** Entregar un microservicio que reciba por HTTP un bundle OKF publicado y devuelva fragmentos cuya evidencia pueda localizarse en el original. El MVP implementará el contrato `1.0`, los perfiles documentales `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` y la estrategia `estructura-2`, de padres e hijos con topes configurables, para PDF, DOCX, PPTX y XLSX. La estrategia plana `estructura-1` se sustituyó el 11 de diciembre de 2026, antes de empezar las etapas. La entrega termina en el ZIP verificado que recibe el cliente de ingesta. La creación del índice y la evaluación de recuperación pertenecen a la siguiente fase del pipeline. [Especificación del MVP](../especificacion/SEGMENTACION_PARA_RAG.md) · [Arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md)
 
@@ -8,7 +8,8 @@
 
 | Etapa | Entrega verificable | Requiere |
 | --- | --- | --- |
-| SEG1 | Validador compartido y corpus de entrada reproducible | Perfil y ejemplos del productor |
+| SEG0 | Workspace de Cargo con el conversor como crate propio, sin cambios de comportamiento | Nada |
+| SEG1 | Validador compartido y corpus de entrada reproducible | SEG0, perfil y ejemplos del productor |
 | SEG2 | Motor común, escritor y verificador del resultado | SEG1 |
 | SEG3 | Primera petición HTTP completa con una cita PDF | SEG2 |
 | SEG4 | Citas de bloques DOCX y formas PPTX | SEG3 |
@@ -18,9 +19,22 @@
 
 El primer hito observable es SEG3. El PDF `informe_tecnico` ya tiene un fragmento esperado con texto, caja, intervalo UTF-8 e identificador. Esto permite probar la ruta real de descarga, segmentación y entrega antes de incorporar las particularidades de los demás formatos. A partir de ese hito, SEG4, SEG5 y SEG6 pueden avanzar de forma independiente.
 
+## SEG0. Convertir el repositorio en un workspace
+
+**Decisión.** El segmentador se implementa en este repositorio y se despliega por separado. Comparte con el conversor el contrato del bundle: un cambio de perfil, el validador que lo comprueba, los ejemplos de `examples/` y la CI se mantienen en un mismo commit, sin copias que diverjan ni paquetes que versionar entre repositorios. Cada servicio tiene su ejecutable y su imagen, porque sus cargas son distintas: el conversor necesita OCR, render de PDF y aislamiento por seccomp, y el segmentador, solo el validador y el tokenizador. Un repositorio aparte se justificaría si otro equipo lo mantuviera, si exigiera otro lenguaje o si OKF tuviera productores de terceros. [Unidad de despliegue](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md#1-unidad-de-despliegue-y-fronteras)
+
+**Entrega.** Convertir la raíz en un workspace de Cargo y mover el conversor actual a `crates/okf-converter` sin cambiar su comportamiento: mismo ejecutable `okf-microservice`, mismos subcomandos, variables `OKF_*`, versión del perfil y salida. El paquete del segmentador (`crates/okf-segmenter`) y la biblioteca compartida (`crates/okf-bundle`) se crean en SEG1 y SEG2. Actualizar en el mismo cambio el `Dockerfile`, `compose.yaml`, los flujos de GitHub Actions, `fuzz/` y su lockfile, `tools/`, `deny.toml` y las rutas a `src/` de la documentación, `AGENTS.md` y `CLAUDE.md`. Esta etapa no toca la especificación OKF.
+
+**Criterios de aceptación**
+
+- `cargo fmt`, `cargo clippy --all-targets --locked -- -D warnings` y `cargo test --locked` pasan desde la raíz del workspace, con el mismo número de pruebas que antes del movimiento. Los golden pasan sin regenerar.
+- `cargo deny check` pasa sin excepciones nuevas. `fuzz/Cargo.lock` queda sincronizado y los objetivos de fuzzing compilan. `python3 tests/test_fuzz_run.py` pasa.
+- La imagen del conversor se construye con el mismo comando documentado y `tools/smoke.sh` termina como antes, incluido el PDF escaneado con OCR. Las cifras de `uv run tools/coverage.py` y `uv run tools/exactitud.py` no cambian.
+- Ningún enlace interno de la documentación apunta a una ruta desaparecida.
+
 ## SEG1. Extraer el validador y preparar las entradas
 
-**Entrega.** Extraer del conversor una biblioteca Rust versionada que valide el contenedor, el original incluido, las identidades, las relaciones y los localizadores. Mantener el comando existente como consumidor de la biblioteca. Añadir en el segmentador la admisión explícita de los perfiles y la validación en ejecución del frontmatter y de los archivos PDF, PPTX, DOCX y XLSX `block_spans` contra el esquema empacado de la versión de cada bundle. Preparar la generación de ZIP a partir de los originales públicos y registrar la revisión y configuración del productor. [Validador del productor](../../src/validate.rs) · [Esquema del perfil](../especificacion/perfil-1.27.0.schema.json)
+**Entrega.** Extraer del conversor, como crate `crates/okf-bundle` del workspace, una biblioteca Rust versionada que valide el contenedor, el original incluido, las identidades, las relaciones y los localizadores. Mantener el comando existente como consumidor de la biblioteca. Añadir en el segmentador la admisión explícita de los perfiles y la validación en ejecución del frontmatter y de los archivos PDF, PPTX, DOCX y XLSX `block_spans` contra el esquema empacado de la versión de cada bundle. Preparar la generación de ZIP a partir de los originales públicos y registrar la revisión y configuración del productor. [Validador del productor](../../src/validate.rs) · [Esquema del perfil](../especificacion/perfil-1.27.0.schema.json)
 
 **Criterios de aceptación**
 
@@ -91,4 +105,4 @@ El primer hito observable es SEG3. El PDF `informe_tecnico` ya tiene un fragment
 - Reempaquetar un mismo contenido cambiando los bytes del ZIP. Cambian `bundle_sha256` y `result_id`, y los fragmentos con idéntica unidad, ordinal y texto conservan su `chunk_id`. Probar además dos bundles válidos con el mismo `conversion_id`, contenido OCR distinto y `reproducible: false`. Deben distinguirse por `result_id`.
 - Medir por formato tiempo por etapa, tamaño de entrada y salida, memoria máxima del hijo y máximo de disco temporal con una petición y bajo carga concurrente. Registrar los límites de despliegue elegidos y el comportamiento observado al alcanzarlos.
 
-**Cierre del plan.** El MVP se podrá declarar implementado cuando las siete etapas cuenten con evidencia reproducible sobre la revisión evaluada. Al cerrar cada entrega se actualizarán el corte, las tablas afectadas y el roadmap del [estado del proyecto](../estado/ESTADO_DEL_PROYECTO.md).
+**Cierre del plan.** El MVP se podrá declarar implementado cuando las ocho etapas cuenten con evidencia reproducible sobre la revisión evaluada. Al cerrar cada entrega se actualizarán el corte, las tablas afectadas y el roadmap del [estado del proyecto](../estado/ESTADO_DEL_PROYECTO.md).
