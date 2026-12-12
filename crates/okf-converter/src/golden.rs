@@ -35,16 +35,23 @@ pub(crate) fn documents() -> Vec<PathBuf> {
     }
     let mut out = Vec::new();
     for f in Format::ALL {
-        walk(&Path::new("examples").join(f.extension()), &mut out);
+        walk(&Path::new("../../examples").join(f.extension()), &mut out);
     }
     out.sort();
     out
 }
 
+/// Ruta de `doc` relativa a la raíz del repositorio (`examples/...`), que es la clave de
+/// los umbrales y la ruta que guardan las referencias. Las pruebas se ejecutan desde la
+/// carpeta del crate, dos niveles por debajo.
+pub(crate) fn repo_path(doc: &Path) -> &str {
+    doc.strip_prefix("../..").unwrap().to_str().unwrap()
+}
+
 /// Carpeta de la referencia: `corpus/s1.pptx` → `esperado/corpus/s1`; los documentos en
 /// la raíz del formato forman el grupo `fixtures`.
 pub(crate) fn expected_dir(doc: &Path) -> PathBuf {
-    let rel = doc.strip_prefix("examples").unwrap();
+    let rel = doc.strip_prefix("../../examples").unwrap();
     let mut parts: Vec<_> = rel.iter().collect();
     let format = parts.remove(0);
     let name = Path::new(parts.pop().unwrap())
@@ -52,7 +59,7 @@ pub(crate) fn expected_dir(doc: &Path) -> PathBuf {
         .unwrap()
         .to_owned();
     let group = parts.first().map_or("fixtures".as_ref(), |g| *g);
-    Path::new("examples")
+    Path::new("../../examples")
         .join(format)
         .join("esperado")
         .join(group)

@@ -302,7 +302,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let a = crate::app(tmp.path().to_owned()).await.unwrap();
         std::fs::copy(
-            "examples/docx/breve.docx",
+            "../../examples/docx/breve.docx",
             tmp.path().join("originals/a.docx"),
         )
         .unwrap();

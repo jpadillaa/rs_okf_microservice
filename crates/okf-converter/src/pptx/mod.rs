@@ -1363,13 +1363,14 @@ mod tests {
     use sha2::{Digest, Sha256};
     use std::io::{Read, Write};
     fn example(name: &str) -> Vec<u8> {
-        fs::read(format!("examples/pptx/{name}.pptx")).unwrap()
+        fs::read(format!("../../examples/pptx/{name}.pptx")).unwrap()
     }
     /// Presentaciones reales del curso. Por defecto se usan las copias reducidas de
     /// `examples/pptx/corpus` (XML íntegro, imágenes mínimas); `OKF_CORPUS_DIR` permite
     /// apuntar a los originales.
     fn corpus(name: &str) -> (Vec<Slide>, Vec<Issue>, String) {
-        let dir = std::env::var("OKF_CORPUS_DIR").unwrap_or_else(|_| "examples/pptx/corpus".into());
+        let dir =
+            std::env::var("OKF_CORPUS_DIR").unwrap_or_else(|_| "../../examples/pptx/corpus".into());
         let path = format!("{dir}/{name}.pptx");
         let bytes = fs::read(&path).unwrap_or_else(|e| panic!("no se pudo leer {path}: {e}"));
         let tmp = tempfile::tempdir().unwrap();
@@ -1564,7 +1565,7 @@ mod tests {
     }
     #[test]
     fn slide_limit_rejects_before_extracting_any_slide() {
-        let bytes = fs::read("examples/pptx/multiple.pptx").unwrap();
+        let bytes = fs::read("../../examples/pptx/multiple.pptx").unwrap();
         let tmp = tempfile::tempdir().unwrap();
         let err = extract(&bytes, tmp.path(), 1).err().unwrap();
         assert!(err.is::<Rejected>(), "{err:#}");

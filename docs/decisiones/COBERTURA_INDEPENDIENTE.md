@@ -108,7 +108,7 @@ Sin `--write-reference` el script solo informa. Con `--json RUTA` guarda tambié
 
 ## 6. Control de regresión en Rust (plan 2, C2)
 
-`cargo test --locked` ejecuta `src/coverage.rs` sobre los 27 documentos de `examples/`.
+`cargo test --locked` ejecuta `crates/okf-converter/src/coverage.rs` sobre los 27 documentos de `examples/`.
 Lee las listas TSV independientes, convierte de nuevo cada documento y cuenta las
 palabras de los mismos archivos y campos que `tools/coverage.py`: NFKC, eliminación
 del guion blando, casefold completo y secuencias Unicode de letras y números. Compara

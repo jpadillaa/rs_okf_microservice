@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 FORMATS = ("pptx", "docx", "xlsx", "pdf")
 # Regresiones de defectos aún abiertos. Como semilla harían caer el objetivo al cargar
-# el corpus, sin llegar a mutar; su contención la comprueba tests/worker_process.rs.
+# el corpus, sin llegar a mutar; su contención la comprueba crates/okf-converter/tests/worker_process.rs.
 # Se quitan de aquí, y de KNOWN_PANICS en tools/fuzz_triage.py, cuando la corrección
 # llega a la dependencia.
 OPEN = {"pdf/utf8-object-header.pdf"}

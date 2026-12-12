@@ -1807,9 +1807,10 @@ mod tests {
         use std::io::{Read, Write};
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("protegido.docx");
-        let mut src =
-            ZipArchive::new(fs::File::open("examples/docx/muestras/guia_tecnica.docx").unwrap())
-                .unwrap();
+        let mut src = ZipArchive::new(
+            fs::File::open("../../examples/docx/muestras/guia_tecnica.docx").unwrap(),
+        )
+        .unwrap();
         let mut dst = zip::ZipWriter::new(fs::File::create(&path).unwrap());
         for i in 0..src.len() {
             let mut e = src.by_index(i).unwrap();
@@ -1841,9 +1842,10 @@ mod tests {
 
     fn edited_guide(dir: &FsPath, edit: impl Fn(String) -> String) -> String {
         use std::io::{Read, Write};
-        let mut src =
-            ZipArchive::new(fs::File::open("examples/docx/muestras/guia_tecnica.docx").unwrap())
-                .unwrap();
+        let mut src = ZipArchive::new(
+            fs::File::open("../../examples/docx/muestras/guia_tecnica.docx").unwrap(),
+        )
+        .unwrap();
         let path = dir.join("guia_editada.docx");
         let mut dst = zip::ZipWriter::new(fs::File::create(&path).unwrap());
         for i in 0..src.len() {
@@ -1865,7 +1867,7 @@ mod tests {
     #[test]
     fn internal_links_resolve_to_their_bookmark_or_are_marked() {
         // Hipervínculo a un marcador y campo REF \h: ambos enlazan el concepto de la figura.
-        let (_, _, md) = convert_example("examples/docx/muestras/guia_tecnica.docx");
+        let (_, _, md) = convert_example("../../examples/docx/muestras/guia_tecnica.docx");
         let f = &md["contenido/seccion-004.md"];
         assert!(
             f.contains("Véase también la [Figura 1](seccion-002.md)"),
@@ -1898,8 +1900,8 @@ mod tests {
     }
 
     fn corpus(name: &str) -> (Extraction, String, HashMap<String, String>) {
-        let dir =
-            std::env::var("OKF_DOCX_CORPUS_DIR").unwrap_or_else(|_| "examples/docx/corpus".into());
+        let dir = std::env::var("OKF_DOCX_CORPUS_DIR")
+            .unwrap_or_else(|_| "../../examples/docx/corpus".into());
         convert_example(&format!("{dir}/{name}.docx"))
     }
 
@@ -2017,7 +2019,7 @@ mod tests {
 
     #[test]
     fn synthetic_docx_keeps_auxiliary_content_and_structure() {
-        let (ex, state, md) = convert_example("examples/docx/estructura.docx");
+        let (ex, state, md) = convert_example("../../examples/docx/estructura.docx");
         assert_eq!(state, "complete", "{}", md["conversion-report.md"]);
         let o = outline(&ex, "estructura.docx");
         assert_eq!(o.title, "Informe de prueba");
@@ -2060,7 +2062,7 @@ mod tests {
 
     #[test]
     fn the_frontmatter_keeps_the_section_span_and_the_blocks_go_apart() {
-        let path = "examples/docx/muestras/informe_revisado.docx";
+        let path = "../../examples/docx/muestras/informe_revisado.docx";
         let (_, _, md) = convert_example(path);
         let (_, _, files) = convert_files(path, ".spans.json");
         let section = &md["contenido/seccion-002.md"];
@@ -2086,7 +2088,7 @@ mod tests {
 
     #[test]
     fn brief_docx_is_a_single_text_concept() {
-        let (_, state, md) = convert_example("examples/docx/breve.docx");
+        let (_, state, md) = convert_example("../../examples/docx/breve.docx");
         assert_eq!(state, "complete");
         assert!(md.contains_key("contenido/texto.md"));
         assert!(!md.keys().any(|k| k.starts_with("contenido/seccion-")));
@@ -2097,7 +2099,7 @@ mod tests {
 
     #[test]
     fn reviewed_report_keeps_revisions_comments_notes_and_collapses_the_toc() {
-        let (ex, state, md) = convert_example("examples/docx/muestras/informe_revisado.docx");
+        let (ex, state, md) = convert_example("../../examples/docx/muestras/informe_revisado.docx");
         assert_eq!(state, "complete");
         assert_eq!(
             outline(&ex, "informe_revisado.docx").title,
@@ -2154,7 +2156,7 @@ mod tests {
 
     #[test]
     fn technical_guide_keeps_equations_figures_chart_lists_code_and_links() {
-        let (_, state, md) = convert_example("examples/docx/muestras/guia_tecnica.docx");
+        let (_, state, md) = convert_example("../../examples/docx/muestras/guia_tecnica.docx");
         assert_eq!(state, "complete");
         let f = &md["contenido/seccion-002.md"];
         assert!(
@@ -2195,7 +2197,7 @@ mod tests {
 
     #[test]
     fn direct_formatting_yields_headings_by_size_literal_lists_and_quotes() {
-        let (_, state, md) = convert_example("examples/docx/muestras/formato_directo.docx");
+        let (_, state, md) = convert_example("../../examples/docx/muestras/formato_directo.docx");
         assert_eq!(state, "complete");
         let text = &md["contenido/texto.md"];
         for expected in [
@@ -2227,7 +2229,8 @@ mod tests {
 
     #[test]
     fn unrepresentable_content_is_declared_in_place_and_in_the_report() {
-        let (_, state, md) = convert_example("examples/docx/muestras/anexos_con_perdidas.docx");
+        let (_, state, md) =
+            convert_example("../../examples/docx/muestras/anexos_con_perdidas.docx");
         assert_eq!(state, "partial");
         let a = &md["contenido/seccion-001.md"];
         assert!(a.contains("> Diagrama SmartArt: Preguntas · Recuperación · Generación · Juicio"));
@@ -2257,7 +2260,7 @@ mod tests {
     #[test]
     fn control_characters_in_text_are_dropped() {
         use std::io::{Read, Write};
-        let src = fs::read("examples/docx/breve.docx").unwrap();
+        let src = fs::read("../../examples/docx/breve.docx").unwrap();
         let mut zin = ZipArchive::new(std::io::Cursor::new(&src)).unwrap();
         let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         for i in 0..zin.len() {

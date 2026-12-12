@@ -3007,7 +3007,8 @@ mod tests {
     #[test]
     fn bibliography_columns_are_not_a_tabular_band() {
         let doc =
-            crate::pdf::read::open(&std::fs::read("examples/pdf/corpus/p2.pdf").unwrap()).unwrap();
+            crate::pdf::read::open(&std::fs::read("../../examples/pdf/corpus/p2.pdf").unwrap())
+                .unwrap();
         let raw = crate::pdf::read::page(&doc, 7).unwrap();
         let (ls, _) = lines(&raw.glyphs);
         let region = Region {
@@ -3034,7 +3035,8 @@ mod tests {
     #[test]
     fn text_cards_are_not_promoted_to_a_tabular_band() {
         let doc =
-            crate::pdf::read::open(&std::fs::read("examples/pdf/corpus/p1.pdf").unwrap()).unwrap();
+            crate::pdf::read::open(&std::fs::read("../../examples/pdf/corpus/p1.pdf").unwrap())
+                .unwrap();
         let raw = crate::pdf::read::page(&doc, 36).unwrap();
         let (ls, _) = lines(&raw.glyphs);
         let region = Region {

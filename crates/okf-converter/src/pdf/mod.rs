@@ -4647,7 +4647,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut zip = ZipWriter::new(fs::File::create(tmp.path().join("units.zip")).unwrap());
         let mut ex = extract(
-            &fs::read("examples/pdf/muestras/informe_tecnico.pdf").unwrap(),
+            &fs::read("../../examples/pdf/muestras/informe_tecnico.pdf").unwrap(),
             &Config::default(),
             &mut zip,
         )
@@ -4748,7 +4748,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut zip = ZipWriter::new(fs::File::create(tmp.path().join("units.zip")).unwrap());
         let mut ex = extract(
-            &fs::read("examples/pdf/muestras/breve.pdf").unwrap(),
+            &fs::read("../../examples/pdf/muestras/breve.pdf").unwrap(),
             &Config::default(),
             &mut zip,
         )
@@ -4841,7 +4841,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut zip = ZipWriter::new(fs::File::create(tmp.path().join("units.zip")).unwrap());
         let mut ex = extract(
-            &fs::read("examples/pdf/muestras/breve.pdf").unwrap(),
+            &fs::read("../../examples/pdf/muestras/breve.pdf").unwrap(),
             &Config::default(),
             &mut zip,
         )
@@ -4958,7 +4958,7 @@ mod tests {
         use pdf_oxide::editor::{EncryptionAlgorithm, EncryptionConfig, Permissions};
         // Cifrado con contraseña de usuario vacía: se abre sin pedirla, pero sus
         // permisos prohíben copiar e imprimir.
-        let plain = fs::read("examples/pdf/muestras/breve.pdf").unwrap();
+        let plain = fs::read("../../examples/pdf/muestras/breve.pdf").unwrap();
         let mut editor = DocumentEditor::from_bytes(plain).unwrap();
         let permissions = Permissions {
             print: false,
@@ -5026,7 +5026,7 @@ mod tests {
     }
 
     fn sample(name: &str) -> (String, HashMap<String, String>, HashSet<String>) {
-        convert_example(&format!("examples/pdf/muestras/{name}.pdf"))
+        convert_example(&format!("../../examples/pdf/muestras/{name}.pdf"))
     }
 
     #[test]
@@ -5035,7 +5035,8 @@ mod tests {
             max_image_pixels: 0,
             ..Config::default()
         };
-        let (state, md, names) = convert_with("examples/pdf/muestras/articulo_columnas.pdf", &cfg);
+        let (state, md, names) =
+            convert_with("../../examples/pdf/muestras/articulo_columnas.pdf", &cfg);
         assert_eq!(state, "partial");
         assert!(!names.contains("assets/pagina-002-imagen-01.png"));
         assert!(md["conversion-report.md"].contains(
@@ -5044,8 +5045,8 @@ mod tests {
     }
 
     fn corpus(name: &str) -> (String, HashMap<String, String>, HashSet<String>) {
-        let dir =
-            std::env::var("OKF_PDF_CORPUS_DIR").unwrap_or_else(|_| "examples/pdf/corpus".into());
+        let dir = std::env::var("OKF_PDF_CORPUS_DIR")
+            .unwrap_or_else(|_| "../../examples/pdf/corpus".into());
         convert_example(&format!("{dir}/{name}.pdf"))
     }
 
@@ -5088,7 +5089,7 @@ mod tests {
     #[test]
     fn the_bundle_does_not_depend_on_the_number_of_threads() {
         // 53 páginas: varios tramos de páginas, imágenes repetidas y vistas.
-        let path = "examples/pdf/corpus/p1.pdf";
+        let path = "../../examples/pdf/corpus/p1.pdf";
         let read = |threads: usize| {
             let cfg = Config {
                 threads,
@@ -5128,7 +5129,7 @@ mod tests {
 
     #[test]
     fn block_spans_must_belong_to_their_concept_and_resolve_every_marker() {
-        let bytes = fs::read("examples/pdf/muestras/breve.pdf").unwrap();
+        let bytes = fs::read("../../examples/pdf/muestras/breve.pdf").unwrap();
         let tmp = tempfile::tempdir().unwrap();
         let good = build_bundle(
             &bytes,
@@ -5769,7 +5770,7 @@ mod tests {
         let Some(cfg) = ocr::test_config_with(ocr::OcrModel::Server) else {
             return;
         };
-        let (state, md, _) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        let (state, md, _) = convert_with("../../examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
         assert_eq!(state, "complete", "{}", md["conversion-report.md"]);
         // La huella declarada es la de la detección de servidor.
         let det = std::fs::read(cfg.ocr.models_dir.join("det-server.onnx")).unwrap();
@@ -5793,7 +5794,8 @@ mod tests {
     #[test]
     fn ocr_transcribes_scanned_pages_through_the_common_layout() {
         let Some(cfg) = ocr_config() else { return };
-        let (state, md, names) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        let (state, md, names) =
+            convert_with("../../examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
         assert_eq!(state, "complete");
         // Las vistas se conservan como referencia; el escaneo no se adjunta aparte.
         assert!(
@@ -5895,7 +5897,7 @@ mod tests {
     fn ocr_respects_the_page_budget_and_declares_the_rest() {
         let Some(mut cfg) = ocr_config() else { return };
         cfg.ocr.max_pages = 1;
-        let (state, md, _) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        let (state, md, _) = convert_with("../../examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
         assert_eq!(state, "partial");
         let report = &md["conversion-report.md"];
         assert!(report.contains(
@@ -5916,7 +5918,8 @@ mod tests {
     #[test]
     fn ocr_reads_text_inside_content_images_and_ignores_photographs() {
         let Some(cfg) = ocr_config() else { return };
-        let (state, md, _) = convert_with("examples/pdf/muestras/imagenes_con_texto.pdf", &cfg);
+        let (state, md, _) =
+            convert_with("../../examples/pdf/muestras/imagenes_con_texto.pdf", &cfg);
         assert_eq!(state, "complete");
         let text = &md["contenido/texto.md"];
         // Cada captura lleva su nota y, en el bloque siguiente, su texto; la tabla, fila a
@@ -5943,7 +5946,7 @@ mod tests {
         // Sin presupuesto de imágenes no hay OCR, y el informe lo declara.
         let mut none = cfg.clone();
         none.ocr.max_images = 0;
-        let (_, md, _) = convert_with("examples/pdf/muestras/imagenes_con_texto.pdf", &none);
+        let (_, md, _) = convert_with("../../examples/pdf/muestras/imagenes_con_texto.pdf", &none);
         assert!(!md["contenido/texto.md"].contains("OCR local"));
         assert!(md["conversion-report.md"].contains(
             r"sin OCR porque el documento supera el límite de imágenes con OCR (OKF\_OCR\_MAX\_IMAGES)"
@@ -5963,7 +5966,7 @@ mod tests {
         while cpu_time() - start < std::time::Duration::from_millis(2500) {
             x = std::hint::black_box(x.wrapping_mul(31).wrapping_add(7));
         }
-        let (_, md, _) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        let (_, md, _) = convert_with("../../examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
         assert!(
             md.iter().any(|(n, t)| n.starts_with("contenido/")
                 && t.contains("procede de OCR local del servicio")),
@@ -5975,7 +5978,7 @@ mod tests {
     #[test]
     fn ocr_without_text_in_the_image_keeps_the_scan_as_a_loss() {
         let Some(cfg) = ocr_config() else { return };
-        let (state, md, _) = convert_with("examples/pdf/muestras/escaneado_mixto.pdf", &cfg);
+        let (state, md, _) = convert_with("../../examples/pdf/muestras/escaneado_mixto.pdf", &cfg);
         assert_eq!(state, "partial");
         assert!(md["conversion-report.md"].contains(
             "- Página 2: escaneada sin capa de texto; el OCR no reconoció texto; se adjunta su vista"
@@ -5994,7 +5997,7 @@ mod tests {
         cfg.ocr.enabled = true;
         cfg.ocr.models_dir = "/nonexistent/okf-ocr".into();
         cfg.timeout = std::time::Duration::ZERO;
-        let (state, md, _) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        let (state, md, _) = convert_with("../../examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
         assert_eq!(state, "partial");
         assert!(md["conversion-report.md"].contains(
             r"- Páginas 1 y 2: escaneada sin capa de texto; no se aplicó OCR porque se agotó el tiempo reservado al OCR (dos tercios de OKF\_CONVERSION\_TIMEOUT\_S); se adjunta su vista"
@@ -6015,7 +6018,8 @@ mod tests {
         let mut cfg = Config::default();
         cfg.ocr.enabled = true;
         cfg.ocr.models_dir = "/nonexistent/okf-ocr".into();
-        let (state, md, names) = convert_with("examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
+        let (state, md, names) =
+            convert_with("../../examples/pdf/muestras/escaneado_ocr.pdf", &cfg);
         assert_eq!(state, "partial");
         assert!(names.contains("assets/pagina-001.png"));
         let report = &md["conversion-report.md"];

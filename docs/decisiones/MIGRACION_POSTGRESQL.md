@@ -4,7 +4,7 @@
 
 ## Persistencia y concurrencia
 
-SQLx 0.9 usa conexiones asíncronas (`PgPool`, máximo cinco por proceso, cinco segundos para adquirir una conexión). `jobs`, `worker_heartbeats` y `conversion_metrics` mantienen sus responsabilidades. Fechas Unix, intentos y acumulados se guardan como `BIGINT`; las rutas y estados siguen siendo texto. `_sqlx_migrations` registra las migraciones embebidas de `migrations/`, aplicadas al arrancar con el bloqueo de migración de SQLx. El servicio no abre archivos SQLite y no hay selector de motor.
+SQLx 0.9 usa conexiones asíncronas (`PgPool`, máximo cinco por proceso, cinco segundos para adquirir una conexión). `jobs`, `worker_heartbeats` y `conversion_metrics` mantienen sus responsabilidades. Fechas Unix, intentos y acumulados se guardan como `BIGINT`; las rutas y estados siguen siendo texto. `_sqlx_migrations` registra las migraciones embebidas de `crates/okf-converter/migrations/`, aplicadas al arrancar con el bloqueo de migración de SQLx. El servicio no abre archivos SQLite y no hay selector de motor.
 
 La reclamación bloquea una fila con `FOR UPDATE SKIP LOCKED`, cambia el estado y confirma antes de convertir. Las asignaciones siguen venciendo y renovándose. La recuperación toma filas vencidas con el mismo mecanismo. Publicación, fallo, apagado y reconciliación bloquean la fila mientras coordinan archivos y estado; un intento que perdió la asignación no borra archivos del intento vigente. La retención publica primero `expired` y después bloquea las filas pendientes de limpieza para repartirlas entre workers. Los contadores se acumulan mediante `ON CONFLICT`, usando `GREATEST` para la memoria máxima.
 
