@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Argumentos del lanzador semanal
         run: python3 tests/test_fuzz_run.py
-      # Debe coincidir con `rust-version` de Cargo.toml.
+      # Debe coincidir con `rust-version` de crates/okf-converter/Cargo.toml.
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99"
@@ -44,7 +44,7 @@ jobs:
           # Las PR leen la caché de `main` pero no escriben la suya: el límite de 10 GB
           # del repositorio expulsaba las cachés del fuzzing nocturno.
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # El renderizador PPTX necesita una fuente TrueType (ver render_font en src/pptx/mod.rs);
+      # El renderizador PPTX necesita una fuente TrueType (ver render_font en crates/okf-converter/src/pptx/mod.rs);
       # la misma versión que instala el Dockerfile.
       - name: Instalar fuente para el renderizado
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core=2.37-8

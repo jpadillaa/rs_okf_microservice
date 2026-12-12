@@ -545,7 +545,7 @@ fn measure_structure(
 /// Referencias exactas: el documento de cada una, sus páginas en palabras y sus bloques.
 fn references() -> Vec<(PathBuf, BTreeMap<usize, Words>, Vec<serde_json::Value>)> {
     let mut out = Vec::new();
-    let root = Path::new("examples/pdf/exactitud");
+    let root = Path::new("../../examples/pdf/exactitud");
     for group in fs::read_dir(root).unwrap().flatten() {
         for file in fs::read_dir(group.path()).unwrap().flatten() {
             let data: serde_json::Value =
@@ -558,7 +558,7 @@ fn references() -> Vec<(PathBuf, BTreeMap<usize, Words>, Vec<serde_json::Value>)
                 .collect();
             let blocks = data["blocks"].as_array().cloned().unwrap_or_default();
             out.push((
-                PathBuf::from(data["document"].as_str().unwrap()),
+                Path::new("../..").join(data["document"].as_str().unwrap()),
                 pages,
                 blocks,
             ));
@@ -600,7 +600,7 @@ struct StructureBound {
 #[test]
 fn exactness_does_not_regress() {
     let thresholds: BTreeMap<String, Threshold> =
-        serde_json::from_str(include_str!("../examples/exactitud-thresholds.json")).unwrap();
+        serde_json::from_str(include_str!("../../../examples/exactitud-thresholds.json")).unwrap();
     let references = references();
     assert_eq!(
         thresholds.len(),
@@ -610,7 +610,7 @@ fn exactness_does_not_regress() {
     let ocr = crate::pdf::ocr::test_config();
     let mut failures = Vec::new();
     for (doc, reference, blocks) in references {
-        let key = doc.to_str().unwrap();
+        let key = crate::golden::repo_path(&doc);
         let t = thresholds
             .get(key)
             .unwrap_or_else(|| panic!("falta umbral: {key}"));

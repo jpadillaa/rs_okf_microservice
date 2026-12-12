@@ -1,6 +1,6 @@
 # Plan 5. Implementación del MVP de segmentación para RAG
 
-**Estado al 19 de noviembre de 2026.** Plan propuesto. Las ocho etapas están pendientes. El 12 de diciembre de 2026 se añadió SEG0: el segmentador vivirá en este repositorio, como un programa y una imagen aparte dentro de un workspace de Cargo.
+**Estado al 19 de noviembre de 2026.** Plan en curso. SEG0 está hecha desde el 12 de diciembre de 2026; las otras siete etapas están pendientes. Ese día se añadió SEG0: el segmentador vivirá en este repositorio, como un programa y una imagen aparte dentro de un workspace de Cargo.
 
 **Objetivo.** Entregar un microservicio que reciba por HTTP un bundle OKF publicado y devuelva fragmentos cuya evidencia pueda localizarse en el original. El MVP implementará el contrato `1.0`, los perfiles documentales `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` y la estrategia `estructura-2`, de padres e hijos con topes configurables, para PDF, DOCX, PPTX y XLSX. La estrategia plana `estructura-1` se sustituyó el 11 de diciembre de 2026, antes de empezar las etapas. La entrega termina en el ZIP verificado que recibe el cliente de ingesta. La creación del índice y la evaluación de recuperación pertenecen a la siguiente fase del pipeline. [Especificación del MVP](../especificacion/SEGMENTACION_PARA_RAG.md) · [Arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md)
 
@@ -34,13 +34,13 @@ El primer hito observable es SEG3. El PDF `informe_tecnico` ya tiene un fragment
 
 ## SEG1. Extraer el validador y preparar las entradas
 
-**Entrega.** Extraer del conversor, como crate `crates/okf-bundle` del workspace, una biblioteca Rust versionada que valide el contenedor, el original incluido, las identidades, las relaciones y los localizadores. Mantener el comando existente como consumidor de la biblioteca. Añadir en el segmentador la admisión explícita de los perfiles y la validación en ejecución del frontmatter y de los archivos PDF, PPTX, DOCX y XLSX `block_spans` contra el esquema empacado de la versión de cada bundle. Preparar la generación de ZIP a partir de los originales públicos y registrar la revisión y configuración del productor. [Validador del productor](../../src/validate.rs) · [Esquema del perfil](../especificacion/perfil-1.27.0.schema.json)
+**Entrega.** Extraer del conversor, como crate `crates/okf-bundle` del workspace, una biblioteca Rust versionada que valide el contenedor, el original incluido, las identidades, las relaciones y los localizadores. Mantener el comando existente como consumidor de la biblioteca. Añadir en el segmentador la admisión explícita de los perfiles y la validación en ejecución del frontmatter y de los archivos PDF, PPTX, DOCX y XLSX `block_spans` contra el esquema empacado de la versión de cada bundle. Preparar la generación de ZIP a partir de los originales públicos y registrar la revisión y configuración del productor. [Validador del productor](../../crates/okf-converter/src/validate.rs) · [Esquema del perfil](../especificacion/perfil-1.28.0.schema.json)
 
 **Criterios de aceptación**
 
 - Comparar los resultados del comando antes y después de la extracción sobre los 32 ejemplos y los casos inválidos de sus pruebas actuales. Deben conservarse la aceptación, el rechazo y la compatibilidad previa del productor.
 - Ante un ZIP ilegible, un límite excedido, un perfil o formato incompatible, una huella discordante o un localizador alterado, la biblioteca o la capa de admisión devuelve la causa tipada correspondiente. Un perfil anterior válido para el productor se identifica como `unsupported_profile` en el segmentador.
-- El corpus de integración contiene ZIP completos publicados mediante `GET /jobs/{id}/bundle`. Las carpetas `esperado/` sirven para contrastar resultados, ya que normalizan campos y representan algunos binarios mediante huellas. [Pruebas de referencia](../../src/golden.rs)
+- El corpus de integración contiene ZIP completos publicados mediante `GET /jobs/{id}/bundle`. Las carpetas `esperado/` sirven para contrastar resultados, ya que normalizan campos y representan algunos binarios mediante huellas. [Pruebas de referencia](../../crates/okf-converter/src/golden.rs)
 
 ## SEG2. Implementar el motor común y el contrato de salida
 

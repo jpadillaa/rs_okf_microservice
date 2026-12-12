@@ -25,14 +25,14 @@ Tamaños relativos: **S** (un cambio acotado en un módulo o en la documentació
 
 ### R1. Modelo de salida común y ensamblador único (L)
 
-**Problema.** Cada adaptador construye su propio bundle: frontmatter escrito con `format!`, marcadores, índices, `documento.md` e informe. Una regla común se implementa cuatro veces y ya diverge: DOCX y PDF tienen copias casi idénticas de `Heading`, `Section` y `TitleSource` (`src/docx/mod.rs` y `src/pdf/mod.rs`), y cada adaptador limpia de forma distinta los caracteres de control antes de escribirlos.
+**Problema.** Cada adaptador construye su propio bundle: frontmatter escrito con `format!`, marcadores, índices, `documento.md` e informe. Una regla común se implementa cuatro veces y ya diverge: DOCX y PDF tienen copias casi idénticas de `Heading`, `Section` y `TitleSource` (`crates/okf-converter/src/docx/mod.rs` y `crates/okf-converter/src/pdf/mod.rs`), y cada adaptador limpia de forma distinta los caracteres de control antes de escribirlos.
 
 **Qué se recupera y qué no.** El plan inicial preveía un modelo intermedio común *antes* del ensamblado, del que saldrían también los `source_spans`. Este trabajo no lo recupera: cada adaptador conserva su modelo de lectura y solo se unifica lo que entrega. La renuncia se registra en §3.
 
 **Trabajo.**
 
 1. **Secciones compartidas (M).** Extraer a un módulo común el esquema de secciones de DOCX y PDF (encabezados, secciones, origen del título y elección del nivel de división), sin cambiar sus bundles.
-2. **Tipos de salida.** Definir en `src/bundle.rs` (o un módulo nuevo) `Concept` (ruta, `type`, título, descripción, `status`, campos propios del formato, `source_spans`, bloques con su marcador), `Asset`, `Issue` y `Bundle` (documento, conceptos, recursos, informe).
+2. **Tipos de salida.** Definir en `crates/okf-converter/src/bundle.rs` (o un módulo nuevo) `Concept` (ruta, `type`, título, descripción, `status`, campos propios del formato, `source_spans`, bloques con su marcador), `Asset`, `Issue` y `Bundle` (documento, conceptos, recursos, informe).
 3. **Ensamblador único.** Escribir el frontmatter serializando con `yaml_serde`, no con plantillas de texto; generar índices, marcadores y el esqueleto del informe en un solo sitio; limpiar los caracteres de control con una sola regla.
 4. **Migración.** Migrar los adaptadores uno por uno: primero PDF y DOCX, que ya comparten las secciones del paso 1; después XLSX y PPTX. Cada adaptador conserva su modelo de entrada y solo cambia lo que entrega.
 5. **Etapas.** Separar en la entrada de cada adaptador la lectura del ensamblado (en PPTX, el renderizado de vistas queda en el ensamblado), para que `R5` mida las etapas en un solo sitio.
@@ -75,7 +75,7 @@ Tamaños relativos: **S** (un cambio acotado en un módulo o en la documentació
 **Trabajo.**
 
 1. `OKF_MAX_UPLOAD_MB` en lugar de la constante `MAX_UPLOAD` (100 MB).
-2. Límites de expansión ZIP configurables (`MAX_ZIP_ENTRY`, `MAX_ZIP_TOTAL`, `MAX_ZIP_ENTRIES` de `src/ooxml.rs`, usados también en `src/xlsx/read.rs`). Hoy son constantes: hay que llevar la configuración hasta los lectores OOXML, igual que los demás límites que el worker pasa al proceso hijo.
+2. Límites de expansión ZIP configurables (`MAX_ZIP_ENTRY`, `MAX_ZIP_TOTAL`, `MAX_ZIP_ENTRIES` de `crates/okf-converter/src/ooxml.rs`, usados también en `crates/okf-converter/src/xlsx/read.rs`). Hoy son constantes: hay que llevar la configuración hasta los lectores OOXML, igual que los demás límites que el worker pasa al proceso hijo.
 3. Límite de tamaño de las imágenes que se decodifican o renderizan (vistas PPTX y PDF), que la regla 3 del stack inicial también pedía: una imagen que lo supere no se decodifica y se declara como pérdida en el informe.
 4. `OKF_MAX_QUEUED`: la API responde `429 Too Many Requests` cuando la cola supera ese número de trabajos pendientes.
 5. `OKF_MIN_FREE_MB`: la API responde `507 Insufficient Storage` si el espacio libre del volumen de datos baja de ese valor. `C7` usa la misma variable en `/health`.

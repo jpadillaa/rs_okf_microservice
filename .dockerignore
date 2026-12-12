@@ -2,6 +2,7 @@
 *
 !Cargo.toml
 !Cargo.lock
-!src/
-!migrations/
-!build.rs
+!crates/okf-converter/Cargo.toml
+!crates/okf-converter/src/
+!crates/okf-converter/migrations/
+!crates/okf-converter/build.rs

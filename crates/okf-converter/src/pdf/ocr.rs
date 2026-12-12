@@ -657,7 +657,7 @@ pub(crate) fn test_config() -> Option<crate::worker::Config> {
 pub(crate) fn test_config_with(model: OcrModel) -> Option<crate::worker::Config> {
     let dir = std::env::var_os("OKF_OCR_MODELS_DIR")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| "models/ocr".into());
+        .unwrap_or_else(|| "../../models/ocr".into());
     if !model.files().iter().all(|f| dir.join(f).is_file()) {
         assert!(
             std::env::var_os("OKF_REQUIRE_OCR_MODELS").is_none(),

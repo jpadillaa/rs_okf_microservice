@@ -112,12 +112,12 @@ struct Threshold {
 #[test]
 fn coverage_does_not_regress() {
     let thresholds: BTreeMap<String, Threshold> =
-        serde_json::from_str(include_str!("../examples/coverage-thresholds.json")).unwrap();
+        serde_json::from_str(include_str!("../../../examples/coverage-thresholds.json")).unwrap();
     let docs = crate::golden::documents();
     assert_eq!(thresholds.len(), docs.len(), "sobran o faltan umbrales");
     let mut failures = Vec::new();
     for doc in docs {
-        let key = doc.to_str().unwrap();
+        let key = crate::golden::repo_path(&doc);
         let t = thresholds
             .get(key)
             .unwrap_or_else(|| panic!("falta umbral: {key}"));

@@ -61,7 +61,7 @@ Por defecto convierte con `target/release/okf-microservice` (`--binary` cambia e
 
 ## Comprobación en las pruebas
 
-`src/exactness.rs` repite el cálculo con las referencias exactas, también el de estructura, y lo compara con `examples/exactitud-thresholds.json`: por documento y métrica, la cifra medida y un mínimo medio punto por debajo (sin bajar de cero); para las tablas falsas, un máximo. Se actualizan a mano como los de la cobertura. Regenerar los golden no los cambia. La muestra escaneada se convierte con el OCR si están los modelos (la CI los exige). Otra prueba comprueba que el cálculo detecta texto perdido, bloques reordenados y líneas intercaladas, y que ignora notas y rótulos del conversor.
+`crates/okf-converter/src/exactness.rs` repite el cálculo con las referencias exactas, también el de estructura, y lo compara con `examples/exactitud-thresholds.json`: por documento y métrica, la cifra medida y un mínimo medio punto por debajo (sin bajar de cero); para las tablas falsas, un máximo. Se actualizan a mano como los de la cobertura. Regenerar los golden no los cambia. La muestra escaneada se convierte con el OCR si están los modelos (la CI los exige). Otra prueba comprueba que el cálculo detecta texto perdido, bloques reordenados y líneas intercaladas, y que ignora notas y rótulos del conversor.
 
 ## Línea base (perfil 1.17.0)
 

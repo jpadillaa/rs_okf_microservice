@@ -43,7 +43,7 @@ Tamaños relativos, como en los planes anteriores: **S** (un cambio acotado en u
 
 ### I1. Identificadores explícitos de conversión y de unidad (M)
 
-**Estado:** implementado el 8 de noviembre (perfil 1.4.0) en `src/identity.rs`, sin `converter_commit` en `conversion_id`, como se decidió. `documento.md` y el informe también llevan `unit_id`. El validador recalcula `conversion_id` con la huella real del original, no con la declarada. Véase la [especificación, §2](../especificacion/ESPECIFICACION_OKF.md#2-estructura-común-del-bundle).
+**Estado:** implementado el 8 de noviembre (perfil 1.4.0) en `crates/okf-converter/src/identity.rs`, sin `converter_commit` en `conversion_id`, como se decidió. `documento.md` y el informe también llevan `unit_id`. El validador recalcula `conversion_id` con la huella real del original, no con la declarada. Véase la [especificación, §2](../especificacion/ESPECIFICACION_OKF.md#2-estructura-común-del-bundle).
 
 **Problema.** El RAG tiene que componer la clave de cada fragmento (huella del original, ruta, localizador) con reglas que no están escritas en el contrato. Dos conversiones del mismo original con distinta configuración producen las mismas rutas con contenido distinto.
 
@@ -75,7 +75,7 @@ Tamaños relativos, como en los planes anteriores: **S** (un cambio acotado en u
 
 ### I3. Configuración que afecta a la salida (S)
 
-**Estado:** implementado el 8 de noviembre (perfil 1.3.0) en `src/settings.rs`. En DOCX y XLSX ningún parámetro cambia el bundle y la configuración es un mapa vacío; `reproducible: false` es un campo propio, fuera de `conversion_settings`, para que la huella dependa solo de la configuración. Véase la [especificación, §2](../especificacion/ESPECIFICACION_OKF.md#2-estructura-común-del-bundle).
+**Estado:** implementado el 8 de noviembre (perfil 1.3.0) en `crates/okf-converter/src/settings.rs`. En DOCX y XLSX ningún parámetro cambia el bundle y la configuración es un mapa vacío; `reproducible: false` es un campo propio, fuera de `conversion_settings`, para que la huella dependa solo de la configuración. Véase la [especificación, §2](../especificacion/ESPECIFICACION_OKF.md#2-estructura-común-del-bundle).
 
 **Problema.** El mismo original da bundles distintos según `OKF_OCR_ENABLED`, `OKF_OCR_MAX_PAGES`, los modelos del OCR, `OKF_MAX_IMAGE_PIXELS` o la fuente del renderizador PPTX (`OKF_FONT_PATH`), y el bundle no lo dice.
 
@@ -93,7 +93,7 @@ Tamaños relativos, como en los planes anteriores: **S** (un cambio acotado en u
 
 ### I4. Relaciones explícitas entre unidades (M)
 
-**Estado:** implementado el 8 de noviembre (perfil 1.6.0) en `src/output.rs` y `src/relations.rs`. OKF v0.2 no tiene campos de relación (solo enlaces en el cuerpo y la jerarquía de directorios, y admite claves adicionales en el frontmatter), así que son extensiones del perfil. Solo los conceptos de `contenido/` las declaran. Al implementarlo apareció un fallo de I2, ya corregido: el listado por clave no conservaba el orden de llegada de dos subidas del mismo segundo (migración `0004`). Véase la [arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md#relaciones-entre-conceptos-plan-3-i4).
+**Estado:** implementado el 8 de noviembre (perfil 1.6.0) en `crates/okf-converter/src/output.rs` y `crates/okf-converter/src/relations.rs`. OKF v0.2 no tiene campos de relación (solo enlaces en el cuerpo y la jerarquía de directorios, y admite claves adicionales en el frontmatter), así que son extensiones del perfil. Solo los conceptos de `contenido/` las declaran. Al implementarlo apareció un fallo de I2, ya corregido: el listado por clave no conservaba el orden de llegada de dos subidas del mismo segundo (migración `0004`). Véase la [arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md#relaciones-entre-conceptos-plan-3-i4).
 
 **Problema.** Para ampliar el contexto de un fragmento, el RAG necesita saber a qué documento pertenece una unidad, cuál es su padre y cuáles la preceden y la siguen. Hoy solo puede deducirlo de los índices Markdown.
 
@@ -101,7 +101,7 @@ Tamaños relativos, como en los planes anteriores: **S** (un cambio acotado en u
 
 1. Comprobar si OKF v0.2 ofrece un mecanismo para estas relaciones; si no, definirlas como extensiones del perfil, como los campos de la §5.
 2. Cada concepto de contenido declara `parent` (el concepto o documento que lo contiene: `documento.md`, o la hoja de una región grande de XLSX), y `previous` y `next` en el orden de lectura de su nivel, como rutas relativas a la raíz.
-3. El ensamblador (`src/output.rs`) los calcula a partir del orden de los conceptos; ningún adaptador los escribe por su cuenta.
+3. El ensamblador (`crates/okf-converter/src/output.rs`) los calcula a partir del orden de los conceptos; ningún adaptador los escribe por su cuenta.
 4. El validador comprueba que cada relación resuelve y no sale del bundle, que `next` y `previous` son recíprocos, que no hay ciclos y que el orden coincide con el de `index.md`.
 
 **Aceptación.** Las relaciones aparecen en los 27 bundles de referencia; las pruebas del validador rechazan un `next` roto, uno no recíproco y un padre de otro bundle.

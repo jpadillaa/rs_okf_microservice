@@ -7,7 +7,7 @@ fn validate_command_reports_success_and_failure() {
     std::fs::create_dir(&attempt).unwrap();
     let converted = Command::new(BIN)
         .arg("convert")
-        .arg("examples/docx/breve.docx")
+        .arg("../../examples/docx/breve.docx")
         .arg(&attempt)
         .arg("breve.docx")
         .output()
