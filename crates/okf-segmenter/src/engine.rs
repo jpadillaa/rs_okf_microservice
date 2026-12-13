@@ -93,7 +93,14 @@ pub fn segment(blocks: Vec<Block>, title: &str, caps: &Caps) -> Vec<Parent> {
         let headings = (!title.trim().is_empty())
             .then(|| title.trim().to_owned())
             .into_iter()
-            .chain(stack.iter().map(|(_, t)| t.clone()))
+            // Las notas y las notas del orador cuelgan del concepto, no del último
+            // subapartado del cuerpo.
+            .chain(
+                stack
+                    .iter()
+                    .filter(|_| block.channel == Channel::Main)
+                    .map(|(_, t)| t.clone()),
+            )
             .collect();
         if let Kind::Heading(l) = block.kind {
             stack.push((l, block.text.clone()));

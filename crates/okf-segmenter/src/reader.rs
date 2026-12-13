@@ -7,6 +7,7 @@
 //! tocar su sangría.
 use crate::block::{Block, Channel, Cite, Kind, Precision, Run, Span};
 use anyhow::{Result, bail};
+use okf_bundle::Format;
 use okf_bundle::markdown::{GENERATED, SPAN_MARKER};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use std::{collections::HashMap, sync::Arc};
@@ -27,6 +28,68 @@ pub struct Read {
     pub coarse: usize,
     /// Bloques omitidos por no tener localizador aplicable (`uncitable_text`).
     pub uncitable: usize,
+    /// Secciones auxiliares fuera de la selección editorial (`excluded_by_policy`).
+    pub excluded: Vec<String>,
+    /// El productor declara la diapositiva oculta: la unidad queda excluida.
+    pub hidden: bool,
+}
+
+/// Sección auxiliar que el conversor escribe con un encabezado de nivel 2 sin marcador.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Section {
+    /// Texto del cuerpo, en un canal.
+    Body(Channel),
+    /// Notas al pie o finales de DOCX: una nota por elemento, en `footnote`.
+    Notes,
+    /// Material de revisión: fuera de la selección editorial.
+    Excluded,
+    /// Navegación o vistas: metadatos, sin aviso.
+    Metadata,
+}
+
+fn section(format: Format, heading: &str) -> Option<Section> {
+    Some(match (format, heading) {
+        (Format::Docx, "Notas al pie" | "Notas finales") => Section::Notes,
+        (Format::Docx | Format::Pptx, "Comentarios de revisión") => Section::Excluded,
+        (Format::Docx, "Revisiones pendientes" | "Texto oculto") => Section::Excluded,
+        (Format::Pptx, "Contenido") => Section::Body(Channel::Main),
+        (Format::Pptx, "Notas del presentador") => Section::Body(Channel::SpeakerNotes),
+        (Format::Pptx, "Vista visual") => Section::Metadata,
+        _ => return None,
+    })
+}
+
+/// Nota DOCX pendiente de cita: su llamada (`[nota 2]`) y su texto.
+struct Note {
+    call: String,
+    text: String,
+}
+
+/// Divide la lista de una sección de notas en notas, con su llamada.
+fn notes(list: &str) -> Vec<Note> {
+    let mut items: Vec<String> = Vec::new();
+    for line in list.lines() {
+        match line.strip_prefix("- ") {
+            Some(item) => items.push(item.to_owned()),
+            None => {
+                if let Some(last) = items.last_mut() {
+                    last.push('\n');
+                    last.push_str(line.trim_start());
+                }
+            }
+        }
+    }
+    items
+        .into_iter()
+        .filter_map(|item| {
+            let close = item.find("] ")?;
+            item.starts_with("[nota ").then(|| Note {
+                call: item[..=close].to_owned(),
+                text: item[close + 2..].trim().to_owned(),
+            })
+        })
+        .filter(|n| !n.text.is_empty())
+        .collect()
 }
 
 /// Lee el cuerpo `body` de un concepto. `spans` resuelve los marcadores; `unit_span`
@@ -38,8 +101,11 @@ pub fn read(
     spans: &HashMap<String, Arc<Span>>,
     unit_span: Option<&Arc<Span>>,
     flags: &[&'static str],
+    format: Format,
 ) -> Result<Read> {
     let mut out = Read::default();
+    let mut mode = Section::Body(Channel::Main);
+    let mut pending_notes: Vec<Note> = Vec::new();
     let mut pending_span: Option<String> = None;
     let mut generated = false;
     let mut first = true;
@@ -97,8 +163,39 @@ pub fn read(
                 Some(OcrNote::Image) => ocr_next = true,
                 None => {}
             }
+            if format == Format::Pptx && text == "Diapositiva oculta en la presentación original."
+            {
+                out.hidden = true;
+            }
             continue;
         }
+        // Los encabezados de nivel 2 sin marcador que escribe el conversor abren una
+        // sección auxiliar; los encabezados del original siempre llevan marcador.
+        if let Kind::Heading(level) = kind
+            && level <= 2
+            && span_id.is_none()
+        {
+            if let Some(next) = section(format, text.trim()) {
+                if next == Section::Excluded {
+                    out.excluded.push(text.trim().to_owned());
+                }
+                mode = next;
+                continue;
+            }
+            if level <= 2 {
+                mode = Section::Body(Channel::Main);
+            }
+        }
+        let channel = match mode {
+            Section::Body(channel) => channel,
+            Section::Excluded | Section::Metadata => continue,
+            Section::Notes => {
+                if kind == Kind::List {
+                    pending_notes.extend(notes(&text));
+                }
+                continue;
+            }
+        };
         if text.trim().is_empty() {
             continue;
         }
@@ -135,7 +232,7 @@ pub fn read(
         let origin = out.blocks.len();
         out.blocks.push(Block {
             kind,
-            channel: Channel::Main,
+            channel,
             runs: vec![Run {
                 start: 0,
                 end: text.len(),
@@ -151,6 +248,90 @@ pub fn read(
                 flags.to_vec()
             },
             origin,
+        });
+    }
+    // Una nota cita el bloque que contiene su llamada si es el único que la contiene;
+    // si no, el localizador del concepto.
+    for note in pending_notes {
+        let holders: Vec<&Block> = out
+            .blocks
+            .iter()
+            .filter(|b| b.channel == Channel::Main && b.text.contains(&note.call))
+            .collect();
+        let cite = match holders.as_slice() {
+            [one]
+                if one.text.matches(&note.call).count() == 1
+                    && one
+                        .runs
+                        .first()
+                        .is_some_and(|r| r.cite.precision == Precision::Span) =>
+            {
+                one.runs[0].cite.clone()
+            }
+            _ => match unit_span {
+                Some(span) => {
+                    out.coarse += 1;
+                    Arc::new(Cite {
+                        span: span.clone(),
+                        precision: Precision::Unit,
+                        cell_range: None,
+                        cell_record: None,
+                    })
+                }
+                None => {
+                    out.uncitable += 1;
+                    continue;
+                }
+            },
+        };
+        let origin = out.blocks.len();
+        out.blocks.push(Block {
+            kind: Kind::Prose,
+            channel: Channel::Footnote,
+            runs: vec![Run {
+                start: 0,
+                end: note.text.len(),
+                cite,
+            }],
+            text: note.text,
+            breaks: Vec::new(),
+            columns: Vec::new(),
+            continued: false,
+            flags: flags.to_vec(),
+            origin,
+        });
+    }
+    // Una diapositiva con solo un título explícito produce un fragmento con ese título,
+    // citado con la diapositiva.
+    if format == Format::Pptx
+        && out.blocks.is_empty()
+        && !out.hidden
+        && !flags.contains(&"title_inferred")
+        && !is_untitled(title)
+        && let Some(span) = unit_span
+        && !title.trim().is_empty()
+    {
+        out.coarse += 1;
+        let text = title.trim().to_owned();
+        out.blocks.push(Block {
+            kind: Kind::Prose,
+            channel: Channel::Main,
+            runs: vec![Run {
+                start: 0,
+                end: text.len(),
+                cite: Arc::new(Cite {
+                    span: span.clone(),
+                    precision: Precision::Unit,
+                    cell_range: None,
+                    cell_record: None,
+                }),
+            }],
+            text,
+            breaks: Vec::new(),
+            columns: Vec::new(),
+            continued: false,
+            flags: flags.to_vec(),
+            origin: 0,
         });
     }
     // La señal de OCR de las páginas se conserva con su alcance: los bloques cuya
@@ -169,6 +350,17 @@ pub fn read(
         }
     }
     Ok(out)
+}
+
+/// Título que el conversor pone a una diapositiva sin título: «Diapositiva N (sin título
+/// explícito)».
+fn is_untitled(title: &str) -> bool {
+    title
+        .strip_prefix("Diapositiva ")
+        .and_then(|r| r.split_once(' '))
+        .is_some_and(|(n, rest)| {
+            n.bytes().all(|b| b.is_ascii_digit()) && rest == "(sin título explícito)"
+        })
 }
 
 fn with_ocr(flags: &[&'static str]) -> Vec<&'static str> {
@@ -323,9 +515,11 @@ fn inline(events: &[Event]) -> String {
 }
 
 /// Texto alternativo que escribe el conversor para una vista o una imagen sin
-/// descripción propia: «Vista de la página N» e «Imagen de la página N» en PDF y «Vista
-/// de la diapositiva N» en PPTX. Es una descripción automática, no evidencia.
+/// descripción propia: «Vista de la página N» e «Imagen de la página N» en PDF, y «Vista
+/// de la diapositiva N» e «Imagen K de la diapositiva N» en PPTX. Es una descripción
+/// automática, no evidencia.
 fn is_view(alt: &str) -> bool {
+    let number = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
     [
         "Vista de la página ",
         "Vista de la diapositiva ",
@@ -333,7 +527,11 @@ fn is_view(alt: &str) -> bool {
     ]
     .iter()
     .filter_map(|p| alt.strip_prefix(p))
-    .any(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    .any(number)
+        || alt
+            .strip_prefix("Imagen ")
+            .and_then(|r| r.split_once(" de la diapositiva "))
+            .is_some_and(|(a, b)| number(a) && number(b))
 }
 
 /// Bloques anidados (una cita), uno por línea.
@@ -464,7 +662,15 @@ mod tests {
     #[test]
     fn marks_apply_to_the_next_block_and_generated_blocks_are_dropped() {
         let md = "# Título\n\n<!-- okf-source-span: b-1 -->\nUn **párrafo** con [enlace](https://x.y) y `código`.\n\n<!-- okf-generated -->\n> Nota del conversor.\n\n<!-- okf-source-span: b-2 -->\n## Sub\n\n<!-- okf-source-span: b-3 -->\n```\n<!-- okf-generated -->\n    sangría\n```\n";
-        let r = read(md, "Título", &spans(&["b-1", "b-2", "b-3"]), None, &[]).unwrap();
+        let r = read(
+            md,
+            "Título",
+            &spans(&["b-1", "b-2", "b-3"]),
+            None,
+            &[],
+            Format::Pdf,
+        )
+        .unwrap();
         assert_eq!(
             texts(&r),
             [
@@ -484,18 +690,28 @@ mod tests {
         let md = "Sin marcador.\n\n<!-- okf-source-span: b-1 -->\nCon marcador.\n";
         let all = spans(&["b-1", "seccion"]);
         let unit = all["seccion"].clone();
-        let r = read(md, "T", &all, Some(&unit), &[]).unwrap();
+        let r = read(md, "T", &all, Some(&unit), &[], Format::Pdf).unwrap();
         assert_eq!(r.blocks[0].runs[0].cite.precision, Precision::Unit);
         assert_eq!(r.coarse, 1);
-        let r = read(md, "T", &all, None, &[]).unwrap();
+        let r = read(md, "T", &all, None, &[], Format::Pdf).unwrap();
         assert_eq!((texts(&r), r.uncitable), (vec!["Con marcador."], 1));
-        assert!(read("<!-- okf-source-span: x -->\nA\n", "T", &all, None, &[]).is_err());
+        assert!(
+            read(
+                "<!-- okf-source-span: x -->\nA\n",
+                "T",
+                &all,
+                None,
+                &[],
+                Format::Pdf
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn page_and_slide_views_are_metadata_but_other_alt_text_is_evidence() {
         let md = "<!-- okf-source-span: u-1 -->\n![Vista de la página 1](../assets/pagina-001.png)\n<!-- okf-generated -->\n> Nota.\n\n<!-- okf-source-span: u-2 -->\n![Flujo de indexación](../assets/imagen-001.png)\n";
-        let r = read(md, "T", &spans(&["u-1", "u-2"]), None, &[]).unwrap();
+        let r = read(md, "T", &spans(&["u-1", "u-2"]), None, &[], Format::Pdf).unwrap();
         assert_eq!(texts(&r), ["Flujo de indexación"]);
     }
 
@@ -512,7 +728,7 @@ mod tests {
             s.pages = Some(pages);
         }
         let md = "# T\n\n<!-- okf-generated -->\n> El texto de las páginas 2 a 3 procede de OCR local del servicio (confianza media 98 %) y su exactitud no se ha verificado.\n\n<!-- okf-source-span: u-1 -->\nDigital.\n\n<!-- okf-source-span: u-2 -->\nEscaneado.\n\n<!-- okf-source-span: u-3 -->\n![Imagen de la página 3](../assets/pagina-003-imagen-01.png)\n<!-- okf-generated -->\n> El texto que sigue se reconoció en esta imagen con OCR local (confianza media 100 %).\n\n<!-- okf-source-span: u-4 -->\nTexto de la imagen.\n";
-        let r = read(md, "T", &all, None, &[]).unwrap();
+        let r = read(md, "T", &all, None, &[], Format::Pdf).unwrap();
         let got: Vec<(&str, bool)> = r
             .blocks
             .iter()
@@ -537,7 +753,7 @@ mod tests {
     #[test]
     fn lists_and_tables_keep_their_rows() {
         let md = "<!-- okf-source-span: b-1 -->\n- uno\n- dos\n  - tres\n\n<!-- okf-source-span: b-2 -->\n| A | B |\n| --- | --- |\n| 1 | *2* |\n| 3 | 4 |\n";
-        let r = read(md, "T", &spans(&["b-1", "b-2"]), None, &[]).unwrap();
+        let r = read(md, "T", &spans(&["b-1", "b-2"]), None, &[], Format::Pdf).unwrap();
         assert_eq!(texts(&r), ["- uno\n- dos\n  - tres", "A | B\n1 | 2\n3 | 4"]);
         assert_eq!(r.blocks[0].breaks, [6, 12]);
         assert_eq!(r.blocks[1].columns, ["A", "B"]);
