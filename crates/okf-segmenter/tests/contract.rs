@@ -301,5 +301,19 @@ fn the_published_corpus_is_segmented() {
         let input = dir.join(b["bundle"].as_str().unwrap());
         let d = run(&input, tmp.path(), Caps::default());
         assert_eq!(d.manifest["source_status"], b["status"]);
+        let ocr = |c: &Value| c["flags"].as_array().unwrap().iter().any(|f| f == "ocr");
+        // El corpus se convierte con el OCR activo: el escaneo se transcribe y cada
+        // fragmento lleva la señal; en las capturas, el fragmento que contiene el texto
+        // de las imágenes.
+        match b["bundle"].as_str().unwrap() {
+            "pdf/muestras/escaneado_ocr.pdf.zip" => {
+                assert!(!d.chunks.is_empty() && d.chunks.iter().all(ocr));
+            }
+            "pdf/muestras/imagenes_con_texto.pdf.zip" => {
+                assert!(d.chunks.iter().any(ocr));
+            }
+            "pdf/muestras/informe_tecnico.pdf.zip" => assert!(!d.chunks.iter().any(ocr)),
+            _ => {}
+        }
     }
 }

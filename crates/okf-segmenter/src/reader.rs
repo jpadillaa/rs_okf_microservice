@@ -43,6 +43,10 @@ pub fn read(
     let mut pending_span: Option<String> = None;
     let mut generated = false;
     let mut first = true;
+    // Señales de OCR que declaran las notas generadas del PDF: las páginas transcritas
+    // del concepto y el bloque que sigue a la nota de una imagen.
+    let mut ocr_pages: Vec<u64> = Vec::new();
+    let mut ocr_next = false;
     let events: Vec<Event> = Parser::new_ext(body, Options::ENABLE_TABLES).collect();
     let mut i = 0;
     while i < events.len() {
@@ -87,9 +91,18 @@ pub fn read(
             continue;
         };
         let was_first = std::mem::take(&mut first);
-        if skip || text.trim().is_empty() {
+        if skip {
+            match ocr_note(&text) {
+                Some(OcrNote::Pages(pages)) => ocr_pages.extend(pages),
+                Some(OcrNote::Image) => ocr_next = true,
+                None => {}
+            }
             continue;
         }
+        if text.trim().is_empty() {
+            continue;
+        }
+        let ocr_block = std::mem::take(&mut ocr_next);
         if was_first && matches!(kind, Kind::Heading(_)) && text == title.trim() {
             continue;
         }
@@ -132,11 +145,76 @@ pub fn read(
             breaks,
             columns,
             continued: false,
-            flags: flags.to_vec(),
+            flags: if ocr_block {
+                with_ocr(flags)
+            } else {
+                flags.to_vec()
+            },
             origin,
         });
     }
+    // La señal de OCR de las páginas se conserva con su alcance: los bloques cuya
+    // evidencia está en esas páginas.
+    if !ocr_pages.is_empty() {
+        for block in &mut out.blocks {
+            let on_ocr_page = block.runs.iter().any(|r| {
+                r.cite
+                    .span
+                    .pages
+                    .is_some_and(|(a, b)| ocr_pages.iter().any(|p| (a..=b).contains(p)))
+            });
+            if on_ocr_page && !block.flags.contains(&"ocr") {
+                block.flags = with_ocr(&block.flags);
+            }
+        }
+    }
     Ok(out)
+}
+
+fn with_ocr(flags: &[&'static str]) -> Vec<&'static str> {
+    let mut f = flags.to_vec();
+    if !f.contains(&"ocr") {
+        f.push("ocr");
+    }
+    f
+}
+
+/// Nota generada del PDF que declara texto de OCR.
+#[derive(Debug, PartialEq, Eq)]
+enum OcrNote {
+    /// «El texto de la página 2 procede de OCR…»: páginas transcritas del concepto.
+    Pages(Vec<u64>),
+    /// «El texto que sigue se reconoció en esta imagen con OCR…»: el bloque siguiente.
+    Image,
+}
+
+fn ocr_note(text: &str) -> Option<OcrNote> {
+    if text.starts_with("El texto que sigue se reconoció en esta imagen con OCR") {
+        return Some(OcrNote::Image);
+    }
+    let list = text.strip_prefix("El texto de ")?;
+    let (list, origin) = list.split_once(" procede de ")?;
+    if !origin.contains("OCR") {
+        return None;
+    }
+    // «la página 2», «las páginas 1 y 2», «las páginas 1 a 3, 5 y 7».
+    let words: Vec<&str> = list.split([' ', ',']).filter(|w| !w.is_empty()).collect();
+    let mut pages = Vec::new();
+    let mut k = 0;
+    while k < words.len() {
+        if let Ok(a) = words[k].parse::<u64>() {
+            if words.get(k + 1) == Some(&"a")
+                && let Some(Ok(b)) = words.get(k + 2).map(|w| w.parse::<u64>())
+            {
+                pages.extend(a..=b);
+                k += 3;
+                continue;
+            }
+            pages.push(a);
+        }
+        k += 1;
+    }
+    (!pages.is_empty()).then_some(OcrNote::Pages(pages))
 }
 
 type Rendered = (Kind, String, Vec<usize>, Vec<String>);
@@ -244,13 +322,18 @@ fn inline(events: &[Event]) -> String {
     s
 }
 
-/// Texto alternativo de una vista que adjunta el conversor: «Vista de la página N» en
-/// PDF y «Vista de la diapositiva N» en PPTX.
+/// Texto alternativo que escribe el conversor para una vista o una imagen sin
+/// descripción propia: «Vista de la página N» e «Imagen de la página N» en PDF y «Vista
+/// de la diapositiva N» en PPTX. Es una descripción automática, no evidencia.
 fn is_view(alt: &str) -> bool {
-    ["Vista de la página ", "Vista de la diapositiva "]
-        .iter()
-        .filter_map(|p| alt.strip_prefix(p))
-        .any(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    [
+        "Vista de la página ",
+        "Vista de la diapositiva ",
+        "Imagen de la página ",
+    ]
+    .iter()
+    .filter_map(|p| alt.strip_prefix(p))
+    .any(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Bloques anidados (una cita), uno por línea.
@@ -367,7 +450,7 @@ mod tests {
                     Arc::new(Span {
                         id: id.to_string(),
                         json: format!(r#"{{"id":"{id}"}}"#),
-                        page: None,
+                        pages: None,
                     }),
                 )
             })
@@ -414,6 +497,41 @@ mod tests {
         let md = "<!-- okf-source-span: u-1 -->\n![Vista de la página 1](../assets/pagina-001.png)\n<!-- okf-generated -->\n> Nota.\n\n<!-- okf-source-span: u-2 -->\n![Flujo de indexación](../assets/imagen-001.png)\n";
         let r = read(md, "T", &spans(&["u-1", "u-2"]), None, &[]).unwrap();
         assert_eq!(texts(&r), ["Flujo de indexación"]);
+    }
+
+    #[test]
+    fn pdf_ocr_notes_flag_their_pages_and_the_transcribed_image_block() {
+        let mut all = spans(&["u-1", "u-2", "u-3", "u-4"]);
+        for (id, pages) in [
+            ("u-1", (1, 1)),
+            ("u-2", (2, 2)),
+            ("u-3", (2, 3)),
+            ("u-4", (4, 4)),
+        ] {
+            let s = Arc::get_mut(all.get_mut(id).unwrap()).unwrap();
+            s.pages = Some(pages);
+        }
+        let md = "# T\n\n<!-- okf-generated -->\n> El texto de las páginas 2 a 3 procede de OCR local del servicio (confianza media 98 %) y su exactitud no se ha verificado.\n\n<!-- okf-source-span: u-1 -->\nDigital.\n\n<!-- okf-source-span: u-2 -->\nEscaneado.\n\n<!-- okf-source-span: u-3 -->\n![Imagen de la página 3](../assets/pagina-003-imagen-01.png)\n<!-- okf-generated -->\n> El texto que sigue se reconoció en esta imagen con OCR local (confianza media 100 %).\n\n<!-- okf-source-span: u-4 -->\nTexto de la imagen.\n";
+        let r = read(md, "T", &all, None, &[]).unwrap();
+        let got: Vec<(&str, bool)> = r
+            .blocks
+            .iter()
+            .map(|b| (b.text.as_str(), b.flags.contains(&"ocr")))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("Digital.", false),
+                ("Escaneado.", true),
+                ("Texto de la imagen.", true)
+            ]
+        );
+        assert_eq!(
+            ocr_note(
+                "El texto de la página 2 y de las páginas 4, 6 y 7 procede de la capa de OCR previo del PDF"
+            ),
+            Some(OcrNote::Pages(vec![2, 4, 6, 7]))
+        );
     }
 
     #[test]

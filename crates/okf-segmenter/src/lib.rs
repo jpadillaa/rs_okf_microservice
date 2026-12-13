@@ -8,6 +8,7 @@ pub mod engine;
 pub mod inventory;
 pub mod output;
 pub mod reader;
+pub mod server;
 pub mod verify;
 
 use admission::{Code, Refusal};
@@ -147,7 +148,7 @@ mod tests {
                     Arc::new(Span {
                         id: id.to_string(),
                         json: format!(r#"{{"id":"{id}"}}"#),
-                        page: None,
+                        pages: None,
                     }),
                 )
             })

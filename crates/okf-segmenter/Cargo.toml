@@ -6,19 +6,32 @@ rust-version = "1.99"
 publish = false
 description = "Segmentador para RAG de bundles OKF (plan 5)"
 
+[[bin]]
+name = "okf-segmenter"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "tracing"] }
+clap = { version = "4", features = ["derive"] }
 dotenvy = "0.15"
+futures-core = "0.3"
+http-body-util = "0.1"
 jsonschema = { version = "0.61.0", default-features = false }
 okf-bundle = { path = "../okf-bundle" }
 pulldown-cmark = { version = "0.13", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
+tempfile = "3"
 tiktoken-rs = "0.12.1"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", default-features = false, features = ["io"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 yaml_serde = "0.10.7"
 zip = { version = "9.2.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 okf-microservice = { path = "../okf-converter" }
-tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
