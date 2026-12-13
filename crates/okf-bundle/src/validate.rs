@@ -73,6 +73,13 @@ fn open(path: &Path) -> Result<ZipArchive<fs::File>> {
 
 /// Valida el contenedor ZIP de `path` y, si lo supera, el bundle que contiene.
 pub fn container(path: &Path, limits: Limits, checks: &dyn FormatChecks) -> Result<()> {
+    entries(path, limits)?;
+    bundle(path, checks)
+}
+
+/// Solo el contenedor: ZIP legible, rutas internas y únicas, límites de entradas y de
+/// tamaño, y tamaño real y CRC de cada entrada. No lee el contenido del perfil.
+pub fn entries(path: &Path, limits: Limits) -> Result<()> {
     if fs::symlink_metadata(path)?.file_type().is_symlink() {
         reject!(
             Cause::UnsafeEntry,
@@ -118,8 +125,7 @@ pub fn container(path: &Path, limits: Limits, checks: &dyn FormatChecks) -> Resu
             )
         }
     }
-    drop(zip);
-    bundle(path, checks)
+    Ok(())
 }
 
 /// Reglas del perfil sobre un ZIP cuyo contenedor ya se comprobó.

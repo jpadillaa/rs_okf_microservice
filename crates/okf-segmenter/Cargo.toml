@@ -1,0 +1,19 @@
+[package]
+name = "okf-segmenter"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+description = "Segmentador para RAG de bundles OKF (plan 5)"
+
+[dependencies]
+anyhow = "1"
+jsonschema = { version = "0.61.0", default-features = false }
+okf-bundle = { path = "../okf-bundle" }
+serde_json = "1"
+yaml_serde = "0.10.7"
+zip = { version = "9.2.1", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+okf-microservice = { path = "../okf-converter" }
+tempfile = "3"

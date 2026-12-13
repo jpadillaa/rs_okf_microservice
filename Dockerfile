@@ -14,6 +14,8 @@ WORKDIR /src
 FROM chef AS planner
 COPY Cargo.toml Cargo.lock ./
 COPY crates/okf-bundle ./crates/okf-bundle
+# Miembro del workspace; la imagen del conversor no lo compila (-p okf-microservice).
+COPY crates/okf-segmenter ./crates/okf-segmenter
 COPY crates/okf-converter/Cargo.toml crates/okf-converter/build.rs ./crates/okf-converter/
 COPY crates/okf-converter/src ./crates/okf-converter/src
 COPY crates/okf-converter/migrations ./crates/okf-converter/migrations
@@ -30,6 +32,8 @@ RUN --mount=type=cache,id=okf-cargo-registry,target=/usr/local/cargo/registry,sh
 FROM dependencies AS build
 COPY Cargo.toml Cargo.lock ./
 COPY crates/okf-bundle ./crates/okf-bundle
+# Miembro del workspace; la imagen del conversor no lo compila (-p okf-microservice).
+COPY crates/okf-segmenter ./crates/okf-segmenter
 COPY crates/okf-converter/Cargo.toml crates/okf-converter/build.rs ./crates/okf-converter/
 COPY crates/okf-converter/src ./crates/okf-converter/src
 COPY crates/okf-converter/migrations ./crates/okf-converter/migrations
