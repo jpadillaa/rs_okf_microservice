@@ -40,7 +40,6 @@ mod ooxml;
 mod output;
 mod pdf;
 mod pptx;
-mod relations;
 mod retention;
 #[cfg(test)]
 mod schema;
@@ -722,6 +721,7 @@ pub fn fuzz_input(extension: &str, bytes: &[u8]) {
     let format = format::Format::from_extension(extension).expect("objetivo de fuzz conocido");
     let tmp = tempfile::tempdir().expect("directorio temporal del fuzzing");
     let source = identity::Source::new(&bundle::hex(&Sha256::digest(bytes)));
+    use format::Convert;
     let _ = format.convert(
         &cfg,
         bytes,

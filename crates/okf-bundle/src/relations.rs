@@ -5,14 +5,14 @@
 //! frontmatter a cada concepto de `contenido/`: `parent` (el concepto que lo contiene:
 //! `documento.md` o, para una región grande de XLSX, el concepto de su hoja), y
 //! `previous` y `next` (sus hermanos en el orden de lectura, si existen). Los valores son
-//! rutas relativas a la raíz del bundle. `src/output.rs` los escribe; aquí se comprueban.
+//! rutas relativas a la raíz del bundle. el productor los escribe; aquí se comprueban.
 use anyhow::{Result, bail};
 use std::collections::{HashMap, HashSet};
 use yaml_serde::Value as YamlValue;
 
 /// Relaciones declaradas por un concepto.
 #[derive(Debug)]
-pub(crate) struct Node {
+pub struct Node {
     name: String,
     parent: Option<String>,
     previous: Option<String>,
@@ -20,7 +20,7 @@ pub(crate) struct Node {
 }
 
 /// Lee las relaciones de un concepto; deben ser rutas de texto si aparecen.
-pub(crate) fn node(name: &str, fm: &YamlValue) -> Result<Node> {
+pub fn node(name: &str, fm: &YamlValue) -> Result<Node> {
     let field = |k: &str| -> Result<Option<String>> {
         match fm.get(k) {
             None => Ok(None),
@@ -43,7 +43,7 @@ fn content(name: &str) -> bool {
 }
 
 /// Comprueba las relaciones de todos los conceptos frente a `contenido/index.md`.
-pub(crate) fn check(nodes: &[Node], contents_index: &str) -> Result<()> {
+pub fn check(nodes: &[Node], contents_index: &str) -> Result<()> {
     let by_name: HashMap<&str, &Node> = nodes.iter().map(|n| (n.name.as_str(), n)).collect();
     let mut children: HashMap<&str, Vec<&Node>> = HashMap::new();
     for n in nodes {
@@ -59,7 +59,7 @@ pub(crate) fn check(nodes: &[Node], contents_index: &str) -> Result<()> {
         let Some(parent) = n.parent.as_deref() else {
             bail!("{}: falta parent", n.name)
         };
-        if parent != crate::output::DOCUMENT
+        if parent != crate::markdown::DOCUMENT
             && !(content(parent) && by_name.contains_key(parent) && parent != n.name)
         {
             bail!(
@@ -113,7 +113,7 @@ pub(crate) fn check(nodes: &[Node], contents_index: &str) -> Result<()> {
     let mut order = Vec::new();
     let mut seen = HashSet::new();
     let mut stack: Vec<&str> = chains
-        .get(crate::output::DOCUMENT)
+        .get(crate::markdown::DOCUMENT)
         .map(|c| c.iter().rev().copied().collect())
         .unwrap_or_default();
     while let Some(n) = stack.pop() {
@@ -128,9 +128,9 @@ pub(crate) fn check(nodes: &[Node], contents_index: &str) -> Result<()> {
     if order.len() != nodes.iter().filter(|n| content(&n.name)).count() {
         bail!("algún concepto de contenido/ no desciende de documento.md")
     }
-    let listed: Vec<String> = crate::bundle::link_targets(contents_index)
+    let listed: Vec<String> = crate::markdown::link_targets(contents_index)
         .into_iter()
-        .filter_map(|t| crate::bundle::local_target("contenido/index.md", t))
+        .filter_map(|t| crate::markdown::local_target("contenido/index.md", t))
         .filter(|t| by_name.contains_key(t.as_str()))
         .collect();
     if listed != order {

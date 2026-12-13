@@ -436,7 +436,7 @@ retiene el último concepto de cada padre hasta que llega su siguiente hermano, 
 su `next`, o hasta cerrar el bundle; así conserva el ensamblado en streaming con un solo
 concepto pendiente por padre.
 
-`crates/okf-converter/src/relations.rs` comprueba las relaciones después de las reglas de cada formato, para
+`crates/okf-bundle/src/relations.rs` comprueba las relaciones después de las reglas de cada formato, para
 que un índice desordenado se explique con el mensaje propio del formato: rutas a
 conceptos del bundle con el mismo `parent`, reciprocidad, una sola cadena sin ciclos
 por padre, descendencia de `documento.md` y recorrido en profundidad igual al orden de

@@ -7,7 +7,7 @@
 //! marcas fijas antes de comparar. Tras un cambio intencionado, `OKF_UPDATE_GOLDEN=1 cargo
 //! test golden` regenera las referencias; su diferencia se revisa en el commit.
 use crate::bundle::hex;
-use crate::format::Format;
+use crate::format::{Convert, Format};
 use crate::worker::Config;
 use sha2::{Digest, Sha256};
 use std::{

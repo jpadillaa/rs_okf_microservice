@@ -2451,6 +2451,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "okf-bundle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "yaml_serde",
+ "zip 9.2.1",
+]
+
+[[package]]
 name = "okf-microservice"
 version = "0.1.0"
 dependencies = [
@@ -2465,6 +2477,7 @@ dependencies = [
  "jsonschema",
  "landlock",
  "libc",
+ "okf-bundle",
  "pdf_oxide",
  "quick-xml 0.41.0",
  "regex",
