@@ -115,6 +115,12 @@ La primera entrega implementó la ruta completa con PPTX; la segunda añadió el
 | `OKF_SEG_TIMEOUT_S` | 300 | Segmentador: duración máxima del proceso hijo de una petición. |
 | `OKF_SEG_MAX_UPLOAD_MB` | 512 | Segmentador: bytes comprimidos máximos de la entrada (`413`). |
 | `OKF_SEG_MAX_ZIP_ENTRIES`, `OKF_SEG_MAX_ZIP_ENTRY_MB`, `OKF_SEG_MAX_ZIP_TOTAL_MB` | 20000, 512, 2048 | Segmentador: entradas, tamaño expandido de una entrada y total expandido del ZIP (`413`). Las variables numéricas del segmentador se leen del entorno o del archivo de variables; un valor no entero o cero impide arrancar. |
+| `OKF_SEG_UPLOAD_TIMEOUT_S` | 300 | Segmentador: plazo para recibir el cuerpo completo; al vencer, `503` y se descarta la petición. |
+| `OKF_SEG_DOWNLOAD_TIMEOUT_S` | 300 | Segmentador: plazo de la descarga; al vencer, se corta la respuesta y se liberan el cupo y el directorio aunque el cliente no lea. |
+| `OKF_SEG_SHUTDOWN_GRACE_S` | 30 | Segmentador: plazo de las peticiones activas al recibir SIGTERM o SIGINT; al vencer, se cancelan y sus hijos terminan. |
+| `OKF_SEG_MAX_MEMORY_MB` | 2048 | Segmentador: memoria del proceso hijo. En Linux, `RLIMIT_AS` del doble más 128 MiB; una asignación rechazada responde `413`. |
+| `OKF_SEG_MAX_CPU_S` | `OKF_SEG_TIMEOUT_S` | Segmentador: tiempo de CPU del hijo (`RLIMIT_CPU`); superarlo responde `413`. |
+| `OKF_SEG_MAX_OUTPUT_MB` | 1024 | Segmentador: tamaño máximo de un archivo que escribe el hijo (`RLIMIT_FSIZE`); superarlo responde `413`. |
 | `OKF_SEG_CORPUS` | sin definir | Solo pruebas del segmentador: carpeta del corpus que genera `tools/seg_corpus.sh`; con ella, las pruebas de integración admiten, segmentan y verifican cada ZIP de su `manifest.json`. Sin ella, se omiten. |
 | `OKF_UPDATE_GOLDEN` | sin definir | Solo pruebas: su presencia regenera los golden; no modifica listas ni umbrales de cobertura. |
 | `OKF_CORPUS_DIR` | `examples/pptx/corpus` | Solo pruebas PPTX: carpeta del corpus alternativo local. |
