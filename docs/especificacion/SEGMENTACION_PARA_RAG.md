@@ -1,6 +1,6 @@
 # Microservicio de segmentación de bundles OKF para RAG
 
-Propuesta de diseño del 19 de noviembre de 2026. La versión `1.0` del contrato del segmentador consume los perfiles documentales OKF `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` (ampliado el 27 de noviembre y el 2 de diciembre de 2026). El 11 de diciembre de 2026, antes de implementarse, la estrategia plana `estructura-1` se sustituyó por `estructura-2`, de padres e hijos, con los dos topes configurables (sección 4). El 12 de diciembre se añadió a cada hijo `embed_text`, el texto que se convierte en embedding con su contexto delante, y se precisó que las partes de una tabla dividida llevan sus encabezados en `columns`.
+Propuesta de diseño del 19 de noviembre de 2026. La versión `1.0` del contrato del segmentador consume los perfiles documentales OKF `1.24.0`, `1.25.0`, `1.26.0`, `1.27.0` y `1.28.0` (ampliado el 27 de noviembre y el 2 de diciembre de 2026). El 11 de diciembre de 2026, antes de implementarse, la estrategia plana `estructura-1` se sustituyó por `estructura-2`, de padres e hijos, con los dos topes configurables (sección 4). El 12 de diciembre se añadió a cada hijo `embed_text`, el texto que se convierte en embedding con su contexto delante, y se precisó que las partes de una tabla dividida llevan sus encabezados en `columns`. El 13 de diciembre, con el primer recorrido HTTP (plan 5, SEG3), los identificadores del ejemplo de la sección 2 se actualizaron al bundle del perfil `1.28.0`: los anteriores procedían de un perfil previo.
 
 El servicio recibe un bundle OKF y produce fragmentos de texto que un índice de búsqueda puede incorporar. Cada fragmento conserva una ruta de regreso al archivo original, con la precisión que permite la fuente. Por ejemplo, al recuperar el importe de una venta, el consumidor podrá mostrar el valor junto con su hoja y celda. El mismo contrato permite señalar un párrafo en un PDF o una forma en una diapositiva.
 
@@ -27,6 +27,7 @@ El conversor extrae y valida el documento. El segmentador decide qué texto agru
 | `400` / `415` | `invalid_archive` para un cuerpo vacío o ZIP ilegible, o `unsupported_media_type` si el tipo de contenido es incorrecto. |
 | `413` | `limit_exceeded` si la entrada supera los límites documentados del despliegue en bytes comprimidos, bytes expandidos o número de entradas. |
 | `422` | `unsupported_profile`, `unsupported_format` o `invalid_bundle`. Este último incluye una huella discordante, una ruta insegura, un marcador roto o la ausencia de un recurso obligatorio. |
+| `500` | `internal_error` si la entrega no supera la verificación previa a la descarga. La salida no se publica. |
 | `503` | `temporarily_unavailable` si el servicio no puede terminar por capacidad o por un fallo transitorio. Es seguro reenviar el mismo ZIP. |
 
 Los errores se devuelven como `application/json` con `code` y `message` de tipo cadena, por ejemplo `{"code":"invalid_bundle","message":"El archivo de localizadores declarado por el concepto está ausente."}`. El mensaje puede identificar la ruta interna afectada. El contenido del original y el valor de `access` se mantienen fuera de los diagnósticos.
@@ -88,13 +89,13 @@ Una cita contiene `start_byte` y `end_byte`, intervalo UTF-8 de `text` con inici
 
 `precision` vale `span` para un bloque, una forma o una región identificada, `unit` cuando la evidencia solo ubica el concepto completo, y `cell` para una celda o subrango de Excel demostrado. Con `cell` se exige `cell_range` en notación A1 dentro de `span.range`. En una cita a una celda se añade `cell_record` si el recurso JSONL contiene su registro.
 
-**Ejemplo de una línea de `chunks.jsonl`**, expandida para lectura, con los topes por defecto. El texto y la caja corresponden a la primera sección de la muestra pública del informe técnico. Esa sección solo tiene el bloque `u-2`, de unos 45 tokens. En `embed_text`, el título del documento aparece una vez porque coincide con el único título de `headings`. Por eso forma un único padre, con `parent_id` `75cd7dda73c057db0aa599f9588be44ce3afaea273c5a33bcc291f77ed25eea1`, el mismo texto y la misma cita, y un único hijo, aunque quede por debajo del mínimo: un hijo nunca cruza su padre. [Concepto](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.md) · [Localizadores](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.spans.json)
+**Ejemplo de una línea de `chunks.jsonl`**, expandida para lectura, con los topes por defecto. El texto y la caja corresponden a la primera sección de la muestra pública del informe técnico, convertida con el perfil `1.28.0` y la configuración de su referencia (OCR desactivado); `conversion_id` depende del perfil y de la configuración, y con él cambian `unit_id`, `parent_id` y `chunk_id`. Esa sección solo tiene el bloque `u-2`, de unos 45 tokens. En `embed_text`, el título del documento aparece una vez porque coincide con el único título de `headings`. Por eso forma un único padre, con `parent_id` `2225cdf771bad47428f318b58397fddc3cc1ed4e746a0d24a3be5927cae72a81`, el mismo texto y la misma cita, y un único hijo, aunque quede por debajo del mínimo: un hijo nunca cruza su padre. [Concepto](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.md) · [Localizadores](../../examples/pdf/esperado/muestras/informe_tecnico/contenido/seccion-001.spans.json)
 
 ```json
 {
-  "chunk_id": "c887f422fda56f566d7152755cc95ad6774fd01ae465702bcab1298d4ef44260",
-  "parent_id": "75cd7dda73c057db0aa599f9588be44ce3afaea273c5a33bcc291f77ed25eea1",
-  "unit_id": "d8b51eab7d207020c18dc867e465894eb1663eec190e1759a67b7428e45108f5/contenido/seccion-001.md",
+  "chunk_id": "e5d5cc4d0cba367eb2dc143be30515a07828b0454d180c8ee4b3aef85bed7ccb",
+  "parent_id": "2225cdf771bad47428f318b58397fddc3cc1ed4e746a0d24a3be5927cae72a81",
+  "unit_id": "90391b29e50ccedf705564393c6798c9a8a70c5834e015614f527553fea4ffb7/contenido/seccion-001.md",
   "ordinal": 1,
   "text": "Este informe describe la migración ficticia de un sistema de inventario a una nueva plataforma. Todos los nombres, cifras y fechas son artificiales y solo sirven para probar la conversión de documentos.",
   "embed_text": "Informe técnico de migración\n\nEste informe describe la migración ficticia de un sistema de inventario a una nueva plataforma. Todos los nombres, cifras y fechas son artificiales y solo sirven para probar la conversión de documentos.",

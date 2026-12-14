@@ -57,8 +57,8 @@ impl Precision {
 pub struct Span {
     pub id: String,
     pub json: String,
-    /// Primera página física de un localizador `pdf_pages`.
-    pub page: Option<u64>,
+    /// Páginas físicas `from` y `to` de un localizador `pdf_pages`.
+    pub pages: Option<(u64, u64)>,
 }
 
 /// Evidencia de un tramo de texto.
@@ -116,7 +116,10 @@ pub struct Block {
 impl Block {
     /// Primera página física de la evidencia, para adelantar cortes en PDF.
     pub fn page(&self) -> Option<u64> {
-        self.runs.first().and_then(|r| r.cite.span.page)
+        self.runs
+            .first()
+            .and_then(|r| r.cite.span.pages)
+            .map(|p| p.0)
     }
 
     /// Parte `[a, b)` del bloque, con sus tramos y cortes desplazados.
@@ -251,7 +254,7 @@ pub(crate) mod tests {
                 json: format!(
                     r#"{{"id":"{id}","source_id":"original","kind":"docx_blocks","from":1,"to":1}}"#
                 ),
-                page: None,
+                pages: None,
             }),
             precision: Precision::Span,
             cell_range: None,

@@ -2528,7 +2528,11 @@ name = "okf-segmenter"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "axum",
+ "clap",
  "dotenvy",
+ "futures-core",
+ "http-body-util",
  "jsonschema",
  "okf-bundle",
  "okf-microservice",
@@ -2538,6 +2542,11 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tiktoken-rs",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
  "yaml_serde",
  "zip 9.2.1",
 ]

@@ -109,6 +109,12 @@ La primera entrega implementó la ruta completa con PPTX; la segunda añadió el
 | `OKF_SWAGGER_ENABLED` | `true` | `true` habilita Swagger UI y OpenAPI; `false` deshabilita `/docs`, `/docs/`, sus recursos y `/api-docs/openapi.json` (`404`). Se lee al arrancar; admite solo `true` o `false`. |
 | `OKF_SEG_PARENT_MAX_TOKENS` | `2000` | Segmentador: tope de tokens de `text` de un padre, de 4 × `OKF_SEG_CHILD_MAX_TOKENS` a 8000. Se lee del entorno o del archivo de variables; un valor no entero o fuera de rango impide arrancar. |
 | `OKF_SEG_CHILD_MAX_TOKENS` | `256` | Segmentador: tope de tokens de `text` de un hijo, de 64 a 512. Mismas reglas de lectura. |
+| `OKF_SEG_ADDR` | `0.0.0.0:8090` | Segmentador: dirección de escucha de `okf-segmenter serve`. |
+| `OKF_SEG_WORK_DIR` | `<temporal>/okf-segmenter` | Segmentador: área temporal de las peticiones; sus restos `req-*` se borran al arrancar. |
+| `OKF_SEG_SLOTS` | 1 | Segmentador: peticiones simultáneas por réplica; sin cupo libre, `503`. |
+| `OKF_SEG_TIMEOUT_S` | 300 | Segmentador: duración máxima del proceso hijo de una petición. |
+| `OKF_SEG_MAX_UPLOAD_MB` | 512 | Segmentador: bytes comprimidos máximos de la entrada (`413`). |
+| `OKF_SEG_MAX_ZIP_ENTRIES`, `OKF_SEG_MAX_ZIP_ENTRY_MB`, `OKF_SEG_MAX_ZIP_TOTAL_MB` | 20000, 512, 2048 | Segmentador: entradas, tamaño expandido de una entrada y total expandido del ZIP (`413`). Las variables numéricas del segmentador se leen del entorno o del archivo de variables; un valor no entero o cero impide arrancar. |
 | `OKF_SEG_CORPUS` | sin definir | Solo pruebas del segmentador: carpeta del corpus que genera `tools/seg_corpus.sh`; con ella, las pruebas de integración admiten, segmentan y verifican cada ZIP de su `manifest.json`. Sin ella, se omiten. |
 | `OKF_UPDATE_GOLDEN` | sin definir | Solo pruebas: su presencia regenera los golden; no modifica listas ni umbrales de cobertura. |
 | `OKF_CORPUS_DIR` | `examples/pptx/corpus` | Solo pruebas PPTX: carpeta del corpus alternativo local. |

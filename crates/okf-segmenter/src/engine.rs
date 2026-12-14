@@ -555,6 +555,32 @@ mod tests {
     }
 
     #[test]
+    fn a_block_across_two_pages_keeps_both_boxes_after_a_split() {
+        let caps = Caps::new(256, 64).unwrap();
+        let json = r#"{"id":"u-9","source_id":"original","kind":"pdf_pages","from":1,"to":2,"boxes":[{"page":1,"x0":72.00,"top":700.10,"x1":512.54,"bottom":770.00},{"page":2,"x0":72.00,"top":72.00,"x1":300.00,"bottom":90.50}]}"#;
+        let span = Arc::new(crate::block::Span {
+            id: "u-9".into(),
+            json: json.into(),
+            pages: Some((1, 2)),
+        });
+        let mut b = blk(Kind::Prose, &para(120, 3), "u-9", 0);
+        b.runs[0].cite = Arc::new(Cite {
+            span,
+            precision: crate::block::Precision::Span,
+            cell_range: None,
+            cell_record: None,
+        });
+        let parents = segment(vec![b], "Doc", &caps);
+        let kids: Vec<&Fragment> = parents.iter().flat_map(|p| &p.children).collect();
+        assert!(kids.len() > 1);
+        for k in kids {
+            assert_eq!(k.citations.len(), 1);
+            assert_eq!(k.citations[0].cite.span.json, json);
+            assert_eq!(k.citations[0].cite.precision, crate::block::Precision::Span);
+        }
+    }
+
+    #[test]
     fn a_long_heading_path_keeps_the_nearest_heading() {
         let caps = Caps::new(256, 64).unwrap();
         let headings: Vec<String> = (0..12)

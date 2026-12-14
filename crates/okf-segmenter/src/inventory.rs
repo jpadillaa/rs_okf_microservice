@@ -205,10 +205,14 @@ fn span(json: &str) -> Result<Span> {
         id: String,
         kind: String,
         from: Option<u64>,
+        to: Option<u64>,
     }
     let h: Head = serde_json::from_str(json).context("localizador ilegible")?;
     Ok(Span {
-        page: (h.kind == "pdf_pages").then_some(h.from).flatten(),
+        pages: match (h.kind.as_str(), h.from, h.to) {
+            ("pdf_pages", Some(from), Some(to)) => Some((from, to)),
+            _ => None,
+        },
         id: h.id,
         json: json.to_owned(),
     })

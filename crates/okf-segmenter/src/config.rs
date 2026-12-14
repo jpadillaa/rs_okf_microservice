@@ -71,21 +71,10 @@ impl Caps {
         )
     }
 
-    /// Topes del entorno o del archivo de variables: `env_file` si se indica (debe
-    /// existir) o `.env` del directorio actual si existe. El entorno tiene prioridad.
+    /// Topes del entorno o del archivo de variables (ver [`Vars`]).
     pub fn from_env(env_file: Option<&Path>) -> Result<Self> {
-        let mut file = HashMap::new();
-        let path = env_file.unwrap_or(Path::new(".env"));
-        if env_file.is_some() || path.exists() {
-            let entries = dotenvy::from_path_iter(path).with_context(|| {
-                format!("no se pudo leer el archivo de variables {}", path.display())
-            })?;
-            for entry in entries {
-                let (k, v) = entry.context("archivo de variables ilegible")?;
-                file.insert(k, v);
-            }
-        }
-        Caps::from_lookup(|name| std::env::var(name).ok().or_else(|| file.get(name).cloned()))
+        let vars = Vars::load(env_file)?;
+        Caps::from_lookup(|name| vars.get(name))
     }
 
     /// Objetivo de un padre: ⌊3 × tope / 4⌋.
@@ -117,6 +106,49 @@ impl Caps {
             )
             .as_bytes(),
         )
+    }
+}
+
+/// Variables de configuración: el entorno y, debajo, el archivo de variables:
+/// `env_file` si se indica (debe existir) o `.env` del directorio actual si existe.
+#[derive(Debug, Default)]
+pub struct Vars {
+    file: HashMap<String, String>,
+}
+
+impl Vars {
+    pub fn load(env_file: Option<&Path>) -> Result<Self> {
+        let mut file = HashMap::new();
+        let path = env_file.unwrap_or(Path::new(".env"));
+        if env_file.is_some() || path.exists() {
+            let entries = dotenvy::from_path_iter(path).with_context(|| {
+                format!("no se pudo leer el archivo de variables {}", path.display())
+            })?;
+            for entry in entries {
+                let (k, v) = entry.context("archivo de variables ilegible")?;
+                file.insert(k, v);
+            }
+        }
+        Ok(Vars { file })
+    }
+
+    /// Valor de `name`; el entorno tiene prioridad.
+    pub fn get(&self, name: &str) -> Option<String> {
+        std::env::var(name)
+            .ok()
+            .or_else(|| self.file.get(name).cloned())
+    }
+
+    /// Entero positivo de `name`, o `default` si falta. Un valor no entero o cero
+    /// impide arrancar.
+    pub fn number(&self, name: &str, default: u64) -> Result<u64> {
+        match self.get(name) {
+            None => Ok(default),
+            Some(v) => match v.trim().parse::<u64>() {
+                Ok(n) if n > 0 => Ok(n),
+                _ => bail!("{name} debe ser un entero positivo"),
+            },
+        }
     }
 }
 
@@ -175,15 +207,15 @@ mod tests {
     #[test]
     fn identifiers_of_the_specification_example() {
         let strategy = Caps::default().strategy_sha256();
-        let unit = "d8b51eab7d207020c18dc867e465894eb1663eec190e1759a67b7428e45108f5/contenido/seccion-001.md";
+        let unit = "90391b29e50ccedf705564393c6798c9a8a70c5834e015614f527553fea4ffb7/contenido/seccion-001.md";
         let text = "Este informe describe la migración ficticia de un sistema de inventario a una nueva plataforma. Todos los nombres, cifras y fechas son artificiales y solo sirven para probar la conversión de documentos.";
         assert_eq!(
             parent_id(&strategy, unit, 1),
-            "75cd7dda73c057db0aa599f9588be44ce3afaea273c5a33bcc291f77ed25eea1"
+            "2225cdf771bad47428f318b58397fddc3cc1ed4e746a0d24a3be5927cae72a81"
         );
         assert_eq!(
             chunk_id(&strategy, unit, 1, text),
-            "c887f422fda56f566d7152755cc95ad6774fd01ae465702bcab1298d4ef44260"
+            "e5d5cc4d0cba367eb2dc143be30515a07828b0454d180c8ee4b3aef85bed7ccb"
         );
     }
 
