@@ -48,6 +48,27 @@ pub struct Unit {
     pub unit_span: Option<Arc<Span>>,
     /// Motivo de exclusión de la selección editorial, si lo hay.
     pub excluded: Option<String>,
+    /// Tipo del concepto (`type`).
+    pub kind: String,
+    /// Región grande de XLSX: su CSV completo y sus registros por celda, si el bundle
+    /// los incluye.
+    pub region: Option<RegionData>,
+}
+
+/// Datos completos de una región `Sheet Region`.
+#[derive(Debug, Default)]
+pub struct RegionData {
+    pub csv: Option<String>,
+    pub cells: Option<String>,
+}
+
+/// Recurso de `assets/` enlazado desde el cuerpo con el sufijo `suffix`.
+fn asset(path: &str, body: &str, suffix: &str, names: &[String]) -> Option<String> {
+    link_targets(body)
+        .into_iter()
+        .filter_map(|t| local_target(path, t))
+        .find(|p| p.starts_with("assets/") && p.ends_with(suffix))
+        .filter(|p| names.contains(p))
 }
 
 /// Bundle leído.
@@ -177,6 +198,20 @@ pub fn read(path: &Path) -> Result<Input> {
         }
         let excluded = opt(&fm, "sheet_state")
             .map(|s| format!("La hoja del concepto está oculta en el libro ({s})."));
+        let kind = text(&fm, "type");
+        let region = if kind == "Sheet Region" {
+            let mut read = |suffix| -> Result<Option<String>> {
+                asset(&path, &body, suffix, &names)
+                    .map(|name| markdown::read_text(&mut z, &name))
+                    .transpose()
+            };
+            Some(RegionData {
+                csv: read(".csv")?,
+                cells: read("-celdas.jsonl")?,
+            })
+        } else {
+            None
+        };
         units.push(Unit {
             unit_id: text(&fm, "unit_id"),
             title: text(&fm, "title"),
@@ -188,8 +223,22 @@ pub fn read(path: &Path) -> Result<Input> {
             spans,
             unit_span,
             excluded,
+            kind,
+            region,
             path,
         });
+    }
+    // Una región hereda la visibilidad de su hoja.
+    let hidden: HashMap<String, String> = units
+        .iter()
+        .filter_map(|u| Some((u.path.clone(), u.excluded.clone()?)))
+        .collect();
+    for u in &mut units {
+        if u.excluded.is_none()
+            && let Some(reason) = u.parent.as_ref().and_then(|p| hidden.get(p))
+        {
+            u.excluded = Some(reason.clone());
+        }
     }
     Ok(Input {
         document,

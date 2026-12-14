@@ -66,7 +66,7 @@ impl Item {
         }
     }
     fn solo(&self) -> bool {
-        matches!(self.block.kind, Kind::Table | Kind::Code)
+        matches!(self.block.kind, Kind::Table | Kind::Code | Kind::Row)
     }
 }
 
@@ -82,7 +82,17 @@ pub fn segment(blocks: Vec<Block>, title: &str, caps: &Caps) -> Vec<Parent> {
     let mut stack: Vec<(u8, String)> = Vec::new();
     let mut items = Vec::new();
     let (mut sub, mut level) = (0, 0);
-    for block in blocks {
+    // Un encabezado que introduce filas XLSX es solo contexto: cada fila es su hijo.
+    let context_only: Vec<bool> = (0..blocks.len())
+        .map(|i| {
+            matches!(blocks[i].kind, Kind::Heading(_))
+                && blocks[i + 1..]
+                    .iter()
+                    .find(|b| !matches!(b.kind, Kind::Heading(_)))
+                    .is_some_and(|b| b.kind == Kind::Row)
+        })
+        .collect();
+    for (i, block) in blocks.into_iter().enumerate() {
         if let Kind::Heading(l) = block.kind {
             while stack.last().is_some_and(|(x, _)| *x >= l) {
                 stack.pop();
@@ -105,6 +115,9 @@ pub fn segment(blocks: Vec<Block>, title: &str, caps: &Caps) -> Vec<Parent> {
         if let Kind::Heading(l) = block.kind {
             stack.push((l, block.text.clone()));
         }
+        if context_only[i] {
+            continue;
+        }
         items.push(Item {
             tokens: tokens(&block.text),
             block,
@@ -126,15 +139,34 @@ pub fn segment(blocks: Vec<Block>, title: &str, caps: &Caps) -> Vec<Parent> {
             .filter(|i| i.block.channel == channel)
             .cloned()
             .collect();
-        for group in parents(items, caps) {
+        // Un padre nunca cruza de región: las filas de cada región se agrupan aparte.
+        let mut regions: Vec<Vec<Item>> = Vec::new();
+        for item in items {
+            match regions.last_mut() {
+                Some(last) if region(&last[0]) == region(&item) => last.push(item),
+                _ => regions.push(vec![item]),
+            }
+        }
+        for group in regions.into_iter().flat_map(|r| parents(r, caps)) {
             let children = children(&group, caps);
+            let mut parent = fragment(&group);
+            if group[0].block.kind == Kind::Row && !group[0].block.columns.is_empty() {
+                parent.columns = Some(group[0].block.columns.clone());
+            }
             out.push(Parent {
-                fragment: fragment(&group),
+                fragment: parent,
                 children: children.iter().map(|c| fragment(c)).collect(),
             });
         }
     }
     out
+}
+
+/// Región XLSX de una fila: el localizador de su primera cita.
+fn region(item: &Item) -> Option<&str> {
+    (item.block.kind == Kind::Row)
+        .then(|| item.block.runs.first().map(|r| r.cite.span.id.as_str()))
+        .flatten()
 }
 
 /// Paso 5: padres de un canal.

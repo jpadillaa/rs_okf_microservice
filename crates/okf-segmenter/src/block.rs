@@ -93,6 +93,9 @@ pub enum Kind {
     Table,
     /// Código literal: hijos propios; se parte por líneas.
     Code,
+    /// Fila de datos de una región XLSX: un hijo propio aunque quede por debajo del
+    /// mínimo; se parte por celdas y lleva sus encabezados.
+    Row,
 }
 
 /// Bloque elegible, o una parte suya tras un corte.
@@ -197,7 +200,7 @@ impl Block {
                     })
                 });
             let len = rest.text.len();
-            let continued = rest.continued || rest.kind == Kind::Table;
+            let continued = rest.continued || matches!(rest.kind, Kind::Table | Kind::Row);
             let head = rest.slice(0, cut.0, rest.continued);
             let tail = rest.slice(cut.1, len, continued);
             if !head.text.trim().is_empty() {
