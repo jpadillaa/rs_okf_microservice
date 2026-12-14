@@ -32,7 +32,7 @@ pub(crate) fn markdown_text(md: &str) -> String {
         body = &md[end + 5..];
     }
     let mut pos = 0;
-    for range in crate::bundle::code_ranges(body) {
+    for range in okf_bundle::markdown::code_ranges(body) {
         let prose = COMMENTS.replace_all(&body[pos..range.start], " ");
         text.push_str(&TARGETS.replace_all(&prose, "] "));
         text.push_str(&body[range.clone()]);

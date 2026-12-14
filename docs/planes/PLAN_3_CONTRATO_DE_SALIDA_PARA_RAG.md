@@ -93,7 +93,7 @@ Tamaños relativos, como en los planes anteriores: **S** (un cambio acotado en u
 
 ### I4. Relaciones explícitas entre unidades (M)
 
-**Estado:** implementado el 8 de noviembre (perfil 1.6.0) en `crates/okf-converter/src/output.rs` y `crates/okf-converter/src/relations.rs`. OKF v0.2 no tiene campos de relación (solo enlaces en el cuerpo y la jerarquía de directorios, y admite claves adicionales en el frontmatter), así que son extensiones del perfil. Solo los conceptos de `contenido/` las declaran. Al implementarlo apareció un fallo de I2, ya corregido: el listado por clave no conservaba el orden de llegada de dos subidas del mismo segundo (migración `0004`). Véase la [arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md#relaciones-entre-conceptos-plan-3-i4).
+**Estado:** implementado el 8 de noviembre (perfil 1.6.0) en `crates/okf-converter/src/output.rs` y `crates/okf-bundle/src/relations.rs`. OKF v0.2 no tiene campos de relación (solo enlaces en el cuerpo y la jerarquía de directorios, y admite claves adicionales en el frontmatter), así que son extensiones del perfil. Solo los conceptos de `contenido/` las declaran. Al implementarlo apareció un fallo de I2, ya corregido: el listado por clave no conservaba el orden de llegada de dos subidas del mismo segundo (migración `0004`). Véase la [arquitectura técnica](../arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md#relaciones-entre-conceptos-plan-3-i4).
 
 **Problema.** Para ampliar el contexto de un fragmento, el RAG necesita saber a qué documento pertenece una unidad, cuál es su padre y cuáles la preceden y la siguen. Hoy solo puede deducirlo de los índices Markdown.
 

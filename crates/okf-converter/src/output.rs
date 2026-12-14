@@ -10,6 +10,7 @@
 use crate::bundle::{Issue, Severity, escape_inline, validate_bundle, write_zip_file};
 use crate::format::Format;
 use anyhow::Result;
+pub(crate) use okf_bundle::markdown::{DOCUMENT, GENERATED, block_spans_path};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -259,17 +260,6 @@ fn json(v: &Yaml, out: &mut String) {
     }
 }
 
-/// Archivo de localizadores de bloque de un concepto: `contenido/x.md` →
-/// `contenido/x.spans.json`.
-pub(crate) fn block_spans_path(concept: &str) -> String {
-    format!("{}.spans.json", concept.trim_end_matches(".md"))
-}
-
-/// Marcador de una nota escrita por el conversor (plan 3, I8): se aplica solo al bloque
-/// siguiente, como `okf-source-span`, para que un consumidor la distinga del texto
-/// extraído.
-pub(crate) const GENERATED: &str = "<!-- okf-generated -->";
-
 /// Nota del conversor precedida de su marcador. Los saltos iniciales quedan antes del
 /// marcador y la sangría se repite en él, para no romper una lista.
 pub(crate) fn generated_note(note: &str) -> String {
@@ -467,9 +457,6 @@ struct Pending {
     body: String,
     previous: Option<String>,
 }
-
-/// Padre de los conceptos de primer nivel.
-pub(crate) const DOCUMENT: &str = "documento.md";
 
 /// Navegación del bundle: el rótulo del índice de contenido, el título de la lista y sus
 /// entradas desde la raíz y desde `contenido/`.

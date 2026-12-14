@@ -3,47 +3,27 @@
 use crate::output::Built;
 use crate::worker::{Config, Rejected};
 use anyhow::Result;
-use std::{fs, path::Path, time::Instant};
+use std::{collections::HashSet, fs, path::Path, time::Instant};
 use zip::ZipArchive;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Format {
-    Pptx,
-    Docx,
-    Xlsx,
-    Pdf,
-}
+pub(crate) use okf_bundle::Format;
 
-impl Format {
-    pub(crate) const ALL: &[Format] = &[Format::Pptx, Format::Docx, Format::Xlsx, Format::Pdf];
-
-    pub(crate) fn extension(self) -> &'static str {
-        match self {
-            Format::Pptx => "pptx",
-            Format::Docx => "docx",
-            Format::Xlsx => "xlsx",
-            Format::Pdf => "pdf",
-        }
-    }
-    pub(crate) fn from_extension(ext: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|f| f.extension().eq_ignore_ascii_case(ext))
-    }
-    pub(crate) fn from_filename(name: &str) -> Option<Self> {
-        Path::new(name)
-            .extension()
-            .and_then(|e| e.to_str())
-            .and_then(Self::from_extension)
-    }
-    /// Ruta del original dentro del bundle.
-    pub(crate) fn original_entry(self) -> String {
-        format!("references/original.{}", self.extension())
-    }
+/// Adaptador de cada formato: convierte el original en un bundle.
+pub(crate) trait Convert {
     /// Convierte el original en el directorio del intento; devuelve el bundle validado,
     /// su estado y la duración de sus etapas.
-    pub(crate) fn convert(
+    fn convert(
+        self,
+        cfg: &Config,
+        bytes: &[u8],
+        filename: &str,
+        source: &crate::identity::Source,
+        dir: &Path,
+    ) -> Result<Built>;
+}
+
+impl Convert for Format {
+    fn convert(
         self,
         cfg: &Config,
         bytes: &[u8],
@@ -63,14 +43,21 @@ impl Format {
         s.read_ms = total.saturating_sub(s.assemble_ms + s.validate_ms);
         Ok(built)
     }
-    /// Comprobaciones propias del formato sobre un bundle que ya superó las comunes.
-    pub(crate) fn validate(
-        self,
+}
+
+/// Comprobaciones propias de cada formato sobre un bundle que ya superó las comunes de
+/// `okf_bundle`: releen el original con los lectores del adaptador.
+pub(crate) struct Adapters;
+
+impl okf_bundle::FormatChecks for Adapters {
+    fn check(
+        &self,
+        format: Format,
         z: &mut ZipArchive<fs::File>,
-        names: &std::collections::HashSet<String>,
+        names: &HashSet<String>,
         original: &[u8],
     ) -> Result<()> {
-        match self {
+        match format {
             Format::Pptx => crate::pptx::validate(z, names, original),
             Format::Docx => crate::docx::validate(z, names, original),
             Format::Xlsx => crate::xlsx::validate(z, names, original),

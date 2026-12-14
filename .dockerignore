@@ -2,6 +2,10 @@
 *
 !Cargo.toml
 !Cargo.lock
+!crates/okf-bundle/Cargo.toml
+!crates/okf-bundle/src/
+!crates/okf-segmenter/Cargo.toml
+!crates/okf-segmenter/src/
 !crates/okf-converter/Cargo.toml
 !crates/okf-converter/src/
 !crates/okf-converter/migrations/

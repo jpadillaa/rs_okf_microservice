@@ -31,6 +31,12 @@ confidence-threshold = 0.9
 name = "libfuzzer-sys"
 allow = ["NCSA"]
 
+# MIT-0 es MIT sin la obligación de conservar el aviso; borrow-or-share llega con
+# jsonschema, con el que la admisión del segmentador valida el esquema en ejecución.
+[[licenses.exceptions]]
+name = "borrow-or-share"
+allow = ["MIT-0"]
+
 [licenses.private]
 # El propio paquete no se publica ni declara licencia.
 ignore = true

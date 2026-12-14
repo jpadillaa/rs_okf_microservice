@@ -352,6 +352,7 @@ fn convert_file(
     dir: &Path,
 ) -> Result<Converted> {
     let format = crate::format::require(filename)?;
+    use crate::format::Convert;
     if received
         .document_key
         .as_deref()

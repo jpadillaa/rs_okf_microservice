@@ -40,7 +40,6 @@ mod ooxml;
 mod output;
 mod pdf;
 mod pptx;
-mod relations;
 mod retention;
 #[cfg(test)]
 mod schema;
@@ -722,6 +721,7 @@ pub fn fuzz_input(extension: &str, bytes: &[u8]) {
     let format = format::Format::from_extension(extension).expect("objetivo de fuzz conocido");
     let tmp = tempfile::tempdir().expect("directorio temporal del fuzzing");
     let source = identity::Source::new(&bundle::hex(&Sha256::digest(bytes)));
+    use format::Convert;
     let _ = format.convert(
         &cfg,
         bytes,
@@ -729,6 +729,27 @@ pub fn fuzz_input(extension: &str, bytes: &[u8]) {
         &source,
         tmp.path(),
     );
+}
+
+/// Convierte `original` con la configuración por defecto, como el worker, en `dir` y
+/// devuelve la ruta del ZIP que publicaría `GET /jobs/{id}/bundle`. Lo usan las pruebas
+/// de otros crates del workspace, como la admisión del segmentador (plan 5, SEG1).
+#[doc(hidden)]
+pub fn convert_for_tests(
+    original: &std::path::Path,
+    dir: &std::path::Path,
+) -> Result<std::path::PathBuf> {
+    use format::Convert;
+    let bytes = std::fs::read(original)?;
+    let filename = original
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| anyhow::anyhow!("nombre de archivo no válido"))?;
+    let format = format::require(filename)?;
+    let source = identity::Source::new(&bundle::hex(&Sha256::digest(&bytes)));
+    Ok(format
+        .convert(&worker::Config::default(), &bytes, filename, &source, dir)?
+        .path)
 }
 
 #[cfg(test)]

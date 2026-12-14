@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/okf-converter"]
+members = ["crates/okf-bundle", "crates/okf-converter", "crates/okf-segmenter"]
 # fuzz/ es un workspace propio (cargo fuzz) que depende del conversor por ruta.
 exclude = ["fuzz"]
 

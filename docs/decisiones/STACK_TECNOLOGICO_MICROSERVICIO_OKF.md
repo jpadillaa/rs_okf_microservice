@@ -122,4 +122,4 @@ La imagen incorpora `crates/okf-converter/build.rs` y recibe `OKF_BUILD_COMMIT` 
 
 El fuzzing (plan 2, C5) usa `cargo-fuzz` 0.13.1 y nightly-2026-11-01, separados de la compilación estable. `fuzz/Cargo.lock` fija libFuzzer y las dependencias; método y límites en [Fuzzing](FUZZING.md).
 
-La licencia permisiva ISC se admite en `deny.toml` por `ring`, `rustls-webpki` y `untrusted`, dependencias de TLS de SQLx. No se añade una excepción de seguridad.
+La licencia permisiva ISC se admite en `deny.toml` por `ring`, `rustls-webpki` y `untrusted`, dependencias de TLS de SQLx. No se añade una excepción de seguridad. La licencia MIT-0, que es MIT sin la obligación de conservar el aviso, se admite solo para `borrow-or-share`, que llega con `jsonschema`: la admisión del segmentador (plan 5, SEG1) valida con él el esquema en ejecución.

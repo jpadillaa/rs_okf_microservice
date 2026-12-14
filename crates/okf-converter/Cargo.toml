@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 anyhow = "1"
+okf-bundle = { path = "../okf-bundle" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "multipart", "query", "tokio", "tracing"] }
 betteroffice-pptx = { version = "0.5", features = ["raster"] }
 clap = { version = "4", features = ["derive"] }

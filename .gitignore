@@ -22,4 +22,4 @@ __pycache__/
 /docs/.obsidian/
 
 # Modelos del OCR local (tools/ocr_models.sh).
-/models/
+/models
