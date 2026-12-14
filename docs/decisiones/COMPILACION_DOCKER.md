@@ -7,7 +7,7 @@
 El `Dockerfile` usa el mismo toolchain Rust 1.99.1 en todas las etapas de compilación:
 
 1. `chef` instala `cargo-chef` 0.1.78 con `--locked`.
-2. `planner` genera una receta con los manifiestos, el lockfile, los targets y el perfil de compilación. Copia también `build.rs`, `src/` y `migrations/`.
+2. `planner` genera una receta con los manifiestos, el lockfile, los targets y el perfil de compilación. Copia también `crates/okf-converter/build.rs`, `crates/okf-converter/src/` y `crates/okf-converter/migrations/`.
 3. `dependencies` compila la receta con `cargo chef cook --release --locked`. Un cambio solo en el contenido del código deja la receta intacta y permite reutilizar esta capa.
 4. `build` incorpora las fuentes reales y las migraciones SQL embebidas, fija `OKF_BUILD_COMMIT` y compila el ejecutable. Cambiar el SHA no invalida las dependencias.
 5. `assets` instala las fuentes y certificados fijados por versión en Debian. `rootfs` toma de la imagen de compilación el ejecutable y, con `ldd`, las bibliotecas que enlaza. `runtime` parte de `scratch` y copia esas bibliotecas, una sola fuente, los certificados, sus avisos de licencia, el directorio de datos, los modelos del OCR y el ejecutable.
@@ -50,7 +50,7 @@ Medición local del 4 de noviembre, Docker Desktop sobre Apple M2, destino Linux
 | Imagen local | 207 715 696 bytes (207,7 MB) | 104 168 583 bytes (104,2 MB), −49,9 % |
 | Ejecutable release | 41 416 640 bytes (41,4 MB) | 31 532 808 bytes (31,5 MB), −23,9 % |
 | Reconstrucción sin cambios | No medida | 1,00 s |
-| Cambio solo en `src/lib.rs` | No medido | 13,81 s; dependencias `CACHED`, solo se compila el paquete de la aplicación |
+| Cambio solo en `crates/okf-converter/src/lib.rs` | No medido | 13,81 s; dependencias `CACHED`, solo se compila el paquete de la aplicación |
 | Cambio solo de `OKF_BUILD_COMMIT` | No medido | 13,89 s; dependencias `CACHED` |
 
 La primera construcción con las nuevas capas tardó **622,22 s de pared** en Docker. Cargo informó **2 min 42 s** para las dependencias y **14,49 s** para la aplicación; esos tiempos no sustituyen el tiempo total de Docker. La construcción inicial debe preparar las herramientas y dependencias y no se presenta como una aceleración de un build sin caché. Son observaciones individuales, no promedios ni una garantía para otros equipos o para CI. La optimización demostrada corresponde a las reconstrucciones y al tamaño distribuido.

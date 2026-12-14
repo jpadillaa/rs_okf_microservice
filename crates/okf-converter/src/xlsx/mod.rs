@@ -1715,12 +1715,12 @@ mod tests {
     #[test]
     fn a_link_to_a_missing_sheet_is_marked_and_declared() {
         use std::io::{Read, Write};
-        let (_, md) = convert_example("examples/xlsx/muestras/ventas_trimestrales.xlsx");
+        let (_, md) = convert_example("../../examples/xlsx/muestras/ventas_trimestrales.xlsx");
         assert!(md["contenido/hoja-001.md"].contains("[Ver detalle por operación](hoja-002.md)"));
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("ventas_rotas.xlsx");
         let mut src = ZipArchive::new(
-            fs::File::open("examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
+            fs::File::open("../../examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
         )
         .unwrap();
         let mut dst = zip::ZipWriter::new(fs::File::create(&path).unwrap());
@@ -1760,7 +1760,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("ventas_combinadas.xlsx");
         let mut src = ZipArchive::new(
-            fs::File::open("examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
+            fs::File::open("../../examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
         )
         .unwrap();
         let mut dst = zip::ZipWriter::new(fs::File::create(&path).unwrap());
@@ -1798,7 +1798,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("ventas_protegidas.xlsx");
         let mut src = ZipArchive::new(
-            fs::File::open("examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
+            fs::File::open("../../examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap(),
         )
         .unwrap();
         let mut dst = zip::ZipWriter::new(fs::File::create(&path).unwrap());
@@ -1875,7 +1875,7 @@ mod tests {
 
     #[test]
     fn the_frontmatter_keeps_the_range_and_the_inline_regions_and_sample_go_apart() {
-        let (_, md) = convert_example("examples/xlsx/muestras/ventas_trimestrales.xlsx");
+        let (_, md) = convert_example("../../examples/xlsx/muestras/ventas_trimestrales.xlsx");
         let blocks = |name: &str| -> Vec<String> {
             let json: serde_json::Value = serde_json::from_str(&md[name]).unwrap();
             assert_eq!(json["concept"], name.replace(".spans.json", ".md"));
@@ -1917,7 +1917,7 @@ mod tests {
 
     #[test]
     fn sales_workbook_keeps_formulas_tables_charts_comments_and_hidden_sheets() {
-        let (state, md) = convert_example("examples/xlsx/muestras/ventas_trimestrales.xlsx");
+        let (state, md) = convert_example("../../examples/xlsx/muestras/ventas_trimestrales.xlsx");
         assert_eq!(state, "complete");
         let resumen = &md["contenido/hoja-001.md"];
         assert!(
@@ -1991,7 +1991,7 @@ mod tests {
 
     #[test]
     fn inventory_splits_regions_and_keeps_pivots_formats_images_and_chartsheets() {
-        let (state, md) = convert_example("examples/xlsx/muestras/inventario_regiones.xlsx");
+        let (state, md) = convert_example("../../examples/xlsx/muestras/inventario_regiones.xlsx");
         assert_eq!(state, "complete");
         let alm = &md["contenido/hoja-001.md"];
         assert!(alm.contains("## Almacén Norte (A1:C7)"), "{alm}");
@@ -2039,7 +2039,7 @@ mod tests {
 
     #[test]
     fn unrepresentable_content_is_declared_and_the_workbook_is_partial() {
-        let (state, md) = convert_example("examples/xlsx/muestras/libro_con_perdidas.xlsx");
+        let (state, md) = convert_example("../../examples/xlsx/muestras/libro_con_perdidas.xlsx");
         assert_eq!(state, "partial");
         let pre = &md["contenido/hoja-001.md"];
         assert!(pre.contains("status: \"draft\""));

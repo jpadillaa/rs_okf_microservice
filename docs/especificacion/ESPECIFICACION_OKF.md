@@ -222,7 +222,7 @@ El perfil se limita a `.pdf`, `.docx`, `.xlsx` y `.pptx`. Los formatos binarios 
 ## Registro de cambios del perfil
 
 Todo cambio de una regla de esta especificación incrementa `profile_version` en la
-especificación y en `src/version.rs`, con una entrada aquí, en el mismo commit.
+especificación y en `crates/okf-converter/src/version.rs`, con una entrada aquí, en el mismo commit.
 
 - **1.28.0 — 2 de diciembre de 2026:** en PDF, los títulos que solo se distinguen por la negrita se infieren también junto a los inferidos por tamaño (un nivel por debajo), se miden contra el ancho habitual del texto cuando les sigue una línea corta, comparan su longitud con la de los tres párrafos siguientes y, sin minúsculas, pueden terminar en dos puntos (§5). El frontmatter no cambia; se aceptan los perfiles 1.0.0 a 1.27.0.
 - **1.27.0 — 2 de diciembre de 2026:** en PDF, las ligaduras U+FB00 a U+FB06 se escriben como sus letras, y sin marcadores, numeración ni tamaños de título se infieren como encabezados los títulos que solo se distinguen por la negrita, seguidos de texto corriente (§5); el informe los cuenta aparte. El frontmatter no cambia; se aceptan los perfiles 1.0.0 a 1.26.0.

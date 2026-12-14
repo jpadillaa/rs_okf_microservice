@@ -785,7 +785,7 @@ mod tests {
         .unwrap();
     }
     fn example(name: &str) -> Vec<u8> {
-        fs::read(format!("examples/pptx/{name}.pptx")).unwrap()
+        fs::read(format!("../../examples/pptx/{name}.pptx")).unwrap()
     }
     #[tokio::test]
     async fn pptx_end_to_end_complete_partial_and_durable_recovery() {
@@ -1426,7 +1426,7 @@ mod tests {
     async fn docx_is_converted_by_the_worker_and_checked_against_its_blocks() {
         let tmp = tempfile::tempdir().unwrap();
         let a = test_app(tmp.path()).await;
-        let bytes = fs::read("examples/docx/estructura.docx").unwrap();
+        let bytes = fs::read("../../examples/docx/estructura.docx").unwrap();
         enqueue(&a, "doc", "estructura.docx", &bytes, "queued", 0, 0).await;
         assert!(work_one(&a).await.unwrap());
         let (state, _, error, bundle) = job(&a, "doc").await;
@@ -1504,7 +1504,7 @@ mod tests {
     async fn xlsx_is_converted_by_the_worker_and_checked_against_its_cells() {
         let tmp = tempfile::tempdir().unwrap();
         let a = test_app(tmp.path()).await;
-        let bytes = fs::read("examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap();
+        let bytes = fs::read("../../examples/xlsx/muestras/ventas_trimestrales.xlsx").unwrap();
         enqueue(&a, "book", "ventas.xlsx", &bytes, "queued", 0, 0).await;
         assert!(work_one(&a).await.unwrap());
         let (state, _, error, bundle) = job(&a, "book").await;
@@ -1596,14 +1596,14 @@ mod tests {
     async fn pdf_is_converted_by_the_worker_and_checked_against_its_pages() {
         let tmp = tempfile::tempdir().unwrap();
         let a = test_app(tmp.path()).await;
-        let bytes = fs::read("examples/pdf/muestras/articulo_columnas.pdf").unwrap();
+        let bytes = fs::read("../../examples/pdf/muestras/articulo_columnas.pdf").unwrap();
         enqueue(&a, "article", "articulo.pdf", &bytes, "queued", 0, 0).await;
         assert!(work_one(&a).await.unwrap());
         let (state, _, error, bundle) = job(&a, "article").await;
         assert_eq!((state.as_str(), error), ("complete", None));
         let good = a.root.join(bundle.unwrap());
         validate_bundle(&good).unwrap();
-        let scanned = fs::read("examples/pdf/muestras/escaneado_mixto.pdf").unwrap();
+        let scanned = fs::read("../../examples/pdf/muestras/escaneado_mixto.pdf").unwrap();
         enqueue(&a, "scan", "expediente.pdf", &scanned, "queued", 0, 0).await;
         assert!(work_one(&a).await.unwrap());
         let (state, _, error, _) = job(&a, "scan").await;
@@ -1784,8 +1784,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let a = test_app(tmp.path()).await;
         let key = "sp:sitios/finanzas/42";
-        let v1 = fs::read("examples/docx/breve.docx").unwrap();
-        let v2 = fs::read("examples/docx/estructura.docx").unwrap();
+        let v1 = fs::read("../../examples/docx/breve.docx").unwrap();
+        let v2 = fs::read("../../examples/docx/estructura.docx").unwrap();
         let originals = || fs::read_dir(a.root.join("originals")).unwrap().count();
         // La clave puede ir antes o después del archivo.
         let (s1, b1) = post_fields(&a, "informe.docx", &v1, &[("document_key", key)], &[]).await;
@@ -1854,7 +1854,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let mut a = test_app(tmp.path()).await;
         Arc::make_mut(&mut a.cfg).max_access_bytes = 128;
-        let doc = fs::read("examples/docx/breve.docx").unwrap();
+        let doc = fs::read("../../examples/docx/breve.docx").unwrap();
         // Espacios, orden y acentos tal como llegan: el servicio no reescribe el JSON.
         let access = r#"{ "grupos": ["finanzas", "auditoría"],  "nivel":"interno" }"#;
         let (status, body) = post_fields(&a, "breve.docx", &doc, &[], &[("access", access)]).await;
@@ -1956,7 +1956,7 @@ mod version_tests {
         let tmp = tempfile::tempdir().unwrap();
         let a = app(tmp.path().to_owned()).await.unwrap();
         fs::copy(
-            "examples/docx/breve.docx",
+            "../../examples/docx/breve.docx",
             tmp.path().join("originals/v.docx"),
         )
         .unwrap();

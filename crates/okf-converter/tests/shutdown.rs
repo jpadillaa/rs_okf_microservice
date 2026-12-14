@@ -68,7 +68,7 @@ async fn shutdown_requeues_without_attempt_or_finishes_within_grace() {
         );
         wait_until(|| async { state(&db).await.0 == "processing" }).await;
         let writer = if complete {
-            let bytes = fs::read("examples/docx/breve.docx").unwrap();
+            let bytes = fs::read("../../examples/docx/breve.docx").unwrap();
             let (tx, rx) = std::sync::mpsc::channel();
             let (release, hold) = std::sync::mpsc::channel();
             let writer = thread::spawn(move || {

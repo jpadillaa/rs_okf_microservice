@@ -141,7 +141,7 @@ La primera entrega implementó la ruta completa con PPTX; la segunda añadió el
 | `OKF_MAX_IMAGE_PIXELS` | 33554432 | Píxeles máximos de una imagen que el conversor decodifica (imágenes PDF que no se copian como JPEG); una imagen mayor no se adjunta y se declara como pérdida. Las vistas PPTX aplican el presupuesto fijo del renderizador, que es el mismo valor, y declaran igual las imágenes omitidas. |
 | `OKF_MAX_ACCESS_BYTES` | 16384 | Tamaño máximo, en bytes, del campo `access` de una subida; uno mayor, mal formado o repetido recibe `400`. |
 
-**Valores fijos.** Algunos plazos internos y un límite no se configuran, porque ningún despliegue necesita ajustarlos y algunos deben coincidir entre la API y los workers: vigencia de la asignación, 60 s, renovada cada tercio; espera antes del primer reintento, 30 s, duplicada en cada intento con tope de una hora; antigüedad máxima del latido, 30 s, renovado cada 10 s; y 256 descriptores abiertos en el conversor (RLIMIT_NOFILE). Están en `Config::default` (`src/worker.rs`); si un despliegue llega a necesitar otro valor, se vuelve a exponer como variable.
+**Valores fijos.** Algunos plazos internos y un límite no se configuran, porque ningún despliegue necesita ajustarlos y algunos deben coincidir entre la API y los workers: vigencia de la asignación, 60 s, renovada cada tercio; espera antes del primer reintento, 30 s, duplicada en cada intento con tope de una hora; antigüedad máxima del latido, 30 s, renovado cada 10 s; y 256 descriptores abiertos en el conversor (RLIMIT_NOFILE). Están en `Config::default` (`crates/okf-converter/src/worker.rs`); si un despliegue llega a necesitar otro valor, se vuelve a exponer como variable.
 
 **Admisión.** La API comprueba la cola y el espacio libre antes de leer el archivo, y el tamaño mientras lo recibe. Los límites de los paquetes OOXML y de las imágenes se aplican en el proceso de conversión, que los recibe del worker; superar uno de los primeros es un fallo permanente.
 
@@ -261,7 +261,7 @@ devuelve nada por otro canal.
 | Hijo → supervisor | Fallo | Código de salida (5 para un pánico, C3) y stderr; se conservan los últimos 64 KiB de cada flujo |
 | Hijo → supervisor | Bundle | `bundle.zip` dentro de la carpeta del intento; otra ruta es un fallo permanente |
 
-**Orden de las capas en el hijo** (`src/isolation.rs`, `src/worker.rs`). Cada una se
+**Orden de las capas en el hijo** (`crates/okf-converter/src/isolation.rs`, `crates/okf-converter/src/worker.rs`). Cada una se
 instala antes de la siguiente y antes de leer el documento:
 
 0. **Gancho de pánico:** un pánico escribe su mensaje en stderr y sale con el código 5,
@@ -279,7 +279,7 @@ instala antes de la siguiente y antes de leer el documento:
    conversión falla en vez de seguir sin él.
 
 La validación del bundle (conformidad OKF e integridad editorial) se ejecuta dentro del
-hijo, al cerrar el bundle (`src/output.rs`), y su duración forma parte del resultado. El
+hijo, al cerrar el bundle (`crates/okf-converter/src/output.rs`), y su duración forma parte del resultado. El
 supervisor, por su parte, vigila RSS y tiempo de pared cada 100 ms y termina al hijo si
 supera un límite; al recibir el resultado comprueba la memoria máxima y el tiempo que
 informa el hijo, la ruta del bundle y que el trabajo siga asignado a su intento, y
@@ -338,13 +338,13 @@ hijo. La recuperación de una publicación interrumpida recupera la identidad de
 bundle, no la del worker que reconcilia. Un trabajo aún no intentado o histórico sin
 metadatos devuelve `null`. Las migraciones PostgreSQL están embebidas; los registros SQLite anteriores no se importan.
 
-`build.rs` obtiene el SHA de Git al compilar o usa `OKF_BUILD_COMMIT`. Un árbol fuente
+`crates/okf-converter/build.rs` obtiene el SHA de Git al compilar o usa `OKF_BUILD_COMMIT`. Un árbol fuente
 sin Git ni ese argumento registra `unknown`; no inventa un commit. Los golden fijan
 solo ese campo variable como `<commit>` y siguen comparando paquete y perfil.
 
 ### Configuración de cada conversión (plan 3, I3)
 
-`src/settings.rs` reúne, por formato, los parámetros que cambian el contenido del
+`crates/okf-converter/src/settings.rs` reúne, por formato, los parámetros que cambian el contenido del
 bundle y el ensamblador los escribe en `documento.md` y en el informe como
 `conversion_settings`, con su huella `settings_sha256` (especificación, §2). En PDF son
 `OKF_MAX_IMAGE_PIXELS` y, con `OKF_OCR_ENABLED=true`, `OKF_OCR_MAX_PAGES`, `OKF_OCR_MAX_IMAGES`,
@@ -363,9 +363,9 @@ defecto, fijan la huella de la fuente PPTX como `<fuente>` y la de su configurac
 
 ### Identificadores de la conversión y de sus unidades (plan 3, I1)
 
-`src/identity.rs` calcula `conversion_id` a partir del perfil, la huella de la
+`crates/okf-converter/src/identity.rs` calcula `conversion_id` a partir del perfil, la huella de la
 configuración y la del original (especificación, §2). El escritor del bundle
-(`BundleWriter`, en `src/output.rs`) lo recibe al crearse y añade a cada concepto su
+(`BundleWriter`, en `crates/okf-converter/src/output.rs`) lo recibe al crearse y añade a cada concepto su
 `unit_id` detrás de `type`; ningún adaptador lo escribe. El informe, que no pasa por el
 escritor de conceptos, lo añade en el ensamblador. El validador recalcula
 `conversion_id` con la huella real del original incluido y comprueba el `unit_id` de
@@ -415,7 +415,7 @@ borra lo escrito. La clave se guarda en la columna `document_key` de `jobs` (mig
 `0003`) y el worker la pasa al hijo como
 `--document-key=<clave>`: con `=`, una clave que empieza por `-` no se lee como otra
 opción. El hijo la vuelve a comprobar y el ensamblador la escribe en `documento.md` y
-en el informe a través de `Source` (`src/identity.rs`), que acompaña a la huella del
+en el informe a través de `Source` (`crates/okf-converter/src/identity.rs`), que acompaña a la huella del
 original en los adaptadores. La clave no se escribe en el registro de diagnóstico ni en
 las métricas; sí aparece en los argumentos del proceso hijo mientras convierte.
 
@@ -428,7 +428,7 @@ de Axum, que añade `serde_urlencoded`.
 
 ### Relaciones entre conceptos (plan 3, I4)
 
-`BundleWriter` (`src/output.rs`) añade `parent`, `previous` y `next` a cada concepto de
+`BundleWriter` (`crates/okf-converter/src/output.rs`) añade `parent`, `previous` y `next` a cada concepto de
 `contenido/`; ningún adaptador los escribe. Los adaptadores le entregan los conceptos en
 orden de lectura, con `concept` (hijos de `documento.md`) o `concept_in` (hijos de otro
 concepto: las regiones grandes de XLSX, que se escriben antes que su hoja). El escritor
@@ -436,7 +436,7 @@ retiene el último concepto de cada padre hasta que llega su siguiente hermano, 
 su `next`, o hasta cerrar el bundle; así conserva el ensamblado en streaming con un solo
 concepto pendiente por padre.
 
-`src/relations.rs` comprueba las relaciones después de las reglas de cada formato, para
+`crates/okf-converter/src/relations.rs` comprueba las relaciones después de las reglas de cada formato, para
 que un índice desordenado se explique con el mensaje propio del formato: rutas a
 conceptos del bundle con el mismo `parent`, reciprocidad, una sola cadena sin ciclos
 por padre, descendencia de `documento.md` y recorrido en profundidad igual al orden de
@@ -446,7 +446,7 @@ por padre, descendencia de `documento.md` y recorrido en profundidad igual al or
 
 Los lectores entregan cada referencia interna con su destino original (marcador DOCX,
 página PDF) y el adaptador la escribe como enlace pendiente: el destino y el texto entre
-caracteres de control que XML no admite (`pending_link` en `src/bundle.rs`), de modo que
+caracteres de control que XML no admite (`pending_link` en `crates/okf-converter/src/bundle.rs`), de modo que
 no pueden venir del original. Al terminar cada concepto, cuando ya se sabe qué concepto
 contiene cada bloque o página, `resolve_links` los sustituye por el enlace o por el texto
 con la marca de referencia no resuelta. PPTX y XLSX conocen sus destinos al leer y
@@ -482,7 +482,7 @@ Antes de ordenar columnas, `join_margin_headings` reúne la numeración lateral 
 Antes de buscar los marcadores PDF se reúnen hasta cuatro párrafos contiguos de una misma página si reproducen exactamente su título. En su página de destino también se reconoce el texto exacto sin el prefijo numérico del marcador, conservando el número impreso donde lo leyó la maquetación. No se rebaja el mínimo de cuatro quintos de marcadores encontrados. Para PDF mayores de 16 MiB, la lectura de texto reutiliza fuentes y objetos en grupos de ocho páginas y libera la caché anterior antes de abrir el siguiente; la codificación de imágenes y el renderizado conservan la reapertura por página, solo si hay recursos nuevos o una vista que generar. El tamaño del grupo no cambia el contrato ni añade un parámetro al bundle. La [prueba de PDF largo](../decisiones/PRUEBAS_PDF_REALES.md) registra calidad, latencia y carga.
 Desde el perfil 1.15.0, la lectura reconoce también como OCR previo el texto exclusivamente invisible (`3 Tr`) en el flujo principal de una página con imagen grande. Analiza operadores reales, respeta `q`/`Q` y comentarios y comprueba los Form XObjects que envuelven las imágenes (sin texto en ellos, menos de ocho niveles y hasta 64 recursos); descarta esta inferencia ante texto en esos Forms, recursos que no puede comprobar o imágenes inline; no basta encontrar la cadena «3 Tr». No vuelve a transcribir esa capa: conserva su texto, sus borradores y una vista por página con las reglas existentes. Véase la [tercera prueba real](../decisiones/PRUEBAS_PDF_REALES.md#tercer-pdf-real-575-páginas-con-ocr-previo-perfil-1150).
 
-El perfil 1.16.0 añade `src/pdf/code.rs` para los listados numerados de páginas con OCR previo. Durante la lectura se retienen sus glifos hasta disponer de la vista; se liberan tras procesar cada página. El detector exige fondo claro coloreado uniforme, ancho mínimo del 30 % de la página, margen numérico alineado y fuente de hasta 10 puntos o inferior al 85 % de la prosa de referencia. También admite la letra OCR `l` como señal de margen, conservándola literalmente en el texto. Agrupa renglones por sus bases, conserva números y caracteres, y estima la sangría por el comienzo de la tinta en la imagen; las cercas no afirman que el programa sea ejecutable. El informe cuenta las regiones recuperadas. Este paso no carga modelos OCR ni sustituye la capa de texto existente, y conserva las vistas como evidencia.
+El perfil 1.16.0 añade `crates/okf-converter/src/pdf/code.rs` para los listados numerados de páginas con OCR previo. Durante la lectura se retienen sus glifos hasta disponer de la vista; se liberan tras procesar cada página. El detector exige fondo claro coloreado uniforme, ancho mínimo del 30 % de la página, margen numérico alineado y fuente de hasta 10 puntos o inferior al 85 % de la prosa de referencia. También admite la letra OCR `l` como señal de margen, conservándola literalmente en el texto. Agrupa renglones por sus bases, conserva números y caracteres, y estima la sangría por el comienzo de la tinta en la imagen; las cercas no afirman que el programa sea ejecutable. El informe cuenta las regiones recuperadas. Este paso no carga modelos OCR ni sustituye la capa de texto existente, y conserva las vistas como evidencia.
 
 Antes de interpretar el esquema, solo se reúnen marcadores consecutivos de igual profundidad y destino cuando el primero tiene prefijo de capítulo decimal «N - título» (componentes menores de 100) y su concatenación coincide con un párrafo de esa página. El requisito numérico evita reunir encabezados independientes de presentaciones. Un título de una línea en negrita puede recuperar la posición de sus asteriscos del marcador si coinciden todas las letras, demás signos y cantidad de asteriscos en una única ubicación de la página. El informe conserva el recuento de entradas originales, aunque se agrupen sus fragmentos.
 
@@ -510,7 +510,7 @@ difiere 0,41 pt como máximo de la tinta de sus caracteres y 0,61 pt de su caja
 tipográfica.
 
 Desde el perfil 1.17.0, `Render::concept` devuelve los localizadores de bloque aparte
-del frontmatter y `BundleWriter::block_spans` (`src/output.rs`) los escribe en
+del frontmatter y `BundleWriter::block_spans` (`crates/okf-converter/src/output.rs`) los escribe en
 `contenido/<concepto>.spans.json`, un localizador por línea, y añade `block_spans` al
 frontmatter detrás de `source_spans`. `bundle::concept_spans` reúne los del frontmatter
 y los del archivo para el validador común y para `pdf::validate`: exige que el archivo
@@ -551,7 +551,7 @@ porque puede salirse.
 
 ### Texto generado por el conversor (plan 3, I8)
 
-Las notas del conversor pasan por `generated_note` (`src/output.rs`), que antepone
+Las notas del conversor pasan por `generated_note` (`crates/okf-converter/src/output.rs`), que antepone
 `<!-- okf-generated -->` con la sangría de la nota, para no romper una lista, o se
 escriben con la constante `GENERATED` cuando forman parte de una plantilla, como el
 resumen de cada hoja XLSX o la nota de una página PDF que sigue a su vista. Una nota
@@ -559,7 +559,7 @@ que incluye texto del original, como el texto alternativo de una imagen ausente 
 DOCX, no se marca. El validador común exige que cada marcador vaya seguido de un
 bloque. El validador PDF reconoce las notas iniciales de un concepto por lo que sigue al
 marcador. La prueba `removing_generated_notes_loses_no_original_words`
-(`src/coverage.rs`) quita cada marcador y su bloque de los 32 ejemplos y comprueba que
+(`crates/okf-converter/src/coverage.rs`) quita cada marcador y su bloque de los 32 ejemplos y comprueba que
 la cobertura frente a la referencia independiente no cambia.
 
 ### Permisos recibidos (plan 3, I7)
@@ -575,7 +575,7 @@ El servicio no autentica ni aplica permisos: hacer respetar `access` en la desca
 tarea del proxy que está delante y del consumidor.
 
 Las restricciones del propio original se declaran como observación con
-`restrictions_note` (`src/bundle.rs`). En PDF, `read::restrictions` lee los permisos
+`restrictions_note` (`crates/okf-converter/src/bundle.rs`). En PDF, `read::restrictions` lee los permisos
 (`/P`) de un documento cifrado que se abrió con la contraseña vacía. En DOCX, el lector
 mira `w:documentProtection` aplicada y `w:writeProtection` de `word/settings.xml`. En
 XLSX, `workbookProtection` del libro y, durante la lectura en streaming de cada hoja,
@@ -583,7 +583,7 @@ su `sheetProtection`.
 
 ### Esquema del frontmatter (plan 3, I9)
 
-`src/schema.rs` (solo pruebas) carga `docs/especificacion/perfil-<versión>.schema.json`
+`crates/okf-converter/src/schema.rs` (solo pruebas) carga `docs/especificacion/perfil-<versión>.schema.json`
 de la versión actual del perfil y valida con `jsonschema` el frontmatter, leído como
 JSON, de cada `.md` con frontmatter de los 27 bundles de referencia, convertidos de
 nuevo y no normalizados. Otra prueba comprueba que el esquema acepta los campos que
@@ -599,7 +599,7 @@ conformidad OKF e integridad editorial del servicio, leyendo el original incluid
 `references/`. Devuelve código 0 si es válido y un código distinto de cero con el
 motivo en stderr si falla. No necesita una base de datos ni la API.
 
-Un directorio se copia a un ZIP temporal mediante `src/output.rs`; se rechazan enlaces
+Un directorio se copia a un ZIP temporal mediante `crates/okf-converter/src/output.rs`; se rechazan enlaces
 simbólicos y archivos especiales. Un ZIP se lee sin extraerlo a disco; se rechazan
 rutas inseguras o duplicadas, y se verifican tamaños reales y CRC antes de validar.
 Aplican los límites `OKF_MAX_ZIP_*` y los rlimits de C4. El original privado contenido

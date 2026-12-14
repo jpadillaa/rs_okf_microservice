@@ -105,8 +105,8 @@ flowchart LR
 - **Referencias de cobertura:** `tools/coverage.py --write-reference` guarda las palabras de la referencia de cada documento de `examples/` en `examples/<formato>/cobertura/<grupo>/<nombre>.tsv`.
 - **Referencias de exactitud:** `examples/pdf/create_samples.py` escribe el texto exacto de cada página al dibujar cada PDF de muestra, en `examples/pdf/exactitud/muestras/`. Son correctas por construcción.
 - **Umbrales:** `examples/coverage-thresholds.json` y `examples/exactitud-thresholds.json` guardan, por documento, la cifra medida y un mínimo medio punto por debajo. Se actualizan **a mano**, después de explicar la diferencia.
-- **Pruebas:** `src/coverage.rs` y `src/exactness.rs` (compiladas solo con `#[cfg(test)]`) convierten cada documento con el mismo código que el servicio, cuentan las palabras igual que los scripts y fallan si una cifra queda por debajo de su mínimo.
-- **Golden, aparte:** `src/golden.rs` compara cada bundle archivo por archivo con su bundle esperado. Regenerarlo con `OKF_UPDATE_GOLDEN=1` no toca las listas ni los umbrales, de modo que un cambio que pierde texto no puede «aprobarse» regenerando los golden.
+- **Pruebas:** `crates/okf-converter/src/coverage.rs` y `crates/okf-converter/src/exactness.rs` (compiladas solo con `#[cfg(test)]`) convierten cada documento con el mismo código que el servicio, cuentan las palabras igual que los scripts y fallan si una cifra queda por debajo de su mínimo.
+- **Golden, aparte:** `crates/okf-converter/src/golden.rs` compara cada bundle archivo por archivo con su bundle esperado. Regenerarlo con `OKF_UPDATE_GOLDEN=1` no toca las listas ni los umbrales, de modo que un cambio que pierde texto no puede «aprobarse» regenerando los golden.
 - **Originales privados:** se miden solo en local. Sus listas y referencias revisadas no se versionan, y `p3.pdf` nunca entra al repositorio.
 
 ## 5. Cómo funciona `tools/exactitud.py`

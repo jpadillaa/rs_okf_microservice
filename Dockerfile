@@ -12,9 +12,10 @@ RUN --mount=type=cache,id=okf-cargo-registry,target=/usr/local/cargo/registry,sh
 WORKDIR /src
 
 FROM chef AS planner
-COPY Cargo.toml Cargo.lock build.rs ./
-COPY src ./src
-COPY migrations ./migrations
+COPY Cargo.toml Cargo.lock ./
+COPY crates/okf-converter/Cargo.toml crates/okf-converter/build.rs ./crates/okf-converter/
+COPY crates/okf-converter/src ./crates/okf-converter/src
+COPY crates/okf-converter/migrations ./crates/okf-converter/migrations
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS dependencies
@@ -26,15 +27,16 @@ RUN --mount=type=cache,id=okf-cargo-registry,target=/usr/local/cargo/registry,sh
     cargo chef cook --release --locked --recipe-path recipe.json
 
 FROM dependencies AS build
-COPY Cargo.toml Cargo.lock build.rs ./
-COPY src ./src
-COPY migrations ./migrations
+COPY Cargo.toml Cargo.lock ./
+COPY crates/okf-converter/Cargo.toml crates/okf-converter/build.rs ./crates/okf-converter/
+COPY crates/okf-converter/src ./crates/okf-converter/src
+COPY crates/okf-converter/migrations ./crates/okf-converter/migrations
 # La revisión afecta solo al ejecutable, nunca a la capa de dependencias.
 ARG OKF_BUILD_COMMIT=unknown
 ENV OKF_BUILD_COMMIT=$OKF_BUILD_COMMIT
 RUN --mount=type=cache,id=okf-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=okf-cargo-git,target=/usr/local/cargo/git,sharing=locked \
-    cargo build --release --locked \
+    cargo build --release --locked -p okf-microservice \
     && cp target/release/okf-microservice /okf-microservice
 
 FROM ${ASSETS_IMAGE} AS assets

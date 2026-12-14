@@ -33,7 +33,7 @@ Tamaños relativos: **S** (un cambio acotado en un módulo), **M** (varios módu
 
 ### C2. Cobertura como control de la CI (S)
 
-**Estado:** implementado el 2 de noviembre: `src/coverage.rs`, 26 mínimos en
+**Estado:** implementado el 2 de noviembre: `crates/okf-converter/src/coverage.rs`, 26 mínimos en
 `examples/coverage-thresholds.json`. Se conservan las listas completas y las cifras
 medidas menos 0,50 puntos, según la concreción solicitada; véase [el método](../decisiones/COBERTURA_INDEPENDIENTE.md#6-control-de-regresión-en-rust-plan-2-c2).
 
@@ -49,7 +49,7 @@ medidas menos 0,50 puntos, según la concreción solicitada; véase [el método]
 
 **Estado:** implementado el 2 de noviembre; código 5 y prueba real de proceso que conserva mensaje y ubicación, falla en el primer intento y mantiene reintentables los códigos desconocidos.
 
-**Problema.** En `run_child` (`src/worker.rs`), un proceso hijo que termina por pánico, señal o código desconocido se clasifica como fallo transitorio. Un archivo que provoca un pánico por un defecto del conversor se reintenta `OKF_MAX_ATTEMPTS` veces, con espera creciente, y falla igual.
+**Problema.** En `run_child` (`crates/okf-converter/src/worker.rs`), un proceso hijo que termina por pánico, señal o código desconocido se clasifica como fallo transitorio. Un archivo que provoca un pánico por un defecto del conversor se reintenta `OKF_MAX_ATTEMPTS` veces, con espera creciente, y falla igual.
 
 **Trabajo.**
 
@@ -61,7 +61,7 @@ medidas menos 0,50 puntos, según la concreción solicitada; véase [el método]
 
 ### C4. Límites duros del sistema operativo para el proceso hijo (M)
 
-**Estado:** implementación del 2 de noviembre en `src/isolation.rs`: rlimits antes de crear hilos, Landlock en Linux y prueba de rechazo de memoria, archivo y rutas.
+**Estado:** implementación del 2 de noviembre en `crates/okf-converter/src/isolation.rs`: rlimits antes de crear hilos, Landlock en Linux y prueba de rechazo de memoria, archivo y rutas.
 
 **Problema.** La memoria se vigila consultándola cada 100 ms; un pico rápido puede superar el límite antes de que el worker lo vea. El proceso hijo puede además abrir red, escribir donde quiera y crear archivos de cualquier tamaño.
 

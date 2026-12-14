@@ -12,7 +12,7 @@
 
 ## 2. Motor elegido
 
-`pdf_oxide`, que ya era el lector PDF, trae un OCR propio (función `ocr-tract`). Ejecuta PaddleOCR (detección DBNet y reconocimiento SVTR) con [tract](https://github.com/sonos/tract), en Rust. Se usan sus piezas de bajo nivel (`TextDetector`, `TextRecognizer`, `crop_text_region`); el resto está en `src/pdf/ocr.rs`.
+`pdf_oxide`, que ya era el lector PDF, trae un OCR propio (función `ocr-tract`). Ejecuta PaddleOCR (detección DBNet y reconocimiento SVTR) con [tract](https://github.com/sonos/tract), en Rust. Se usan sus piezas de bajo nivel (`TextDetector`, `TextRecognizer`, `crop_text_region`); el resto está en `crates/okf-converter/src/pdf/ocr.rs`.
 
 Modelos, de [monkt/paddleocr-onnx](https://huggingface.co/monkt/paddleocr-onnx) en la revisión `7b02d0a`, con licencia Apache-2.0:
 

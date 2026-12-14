@@ -31,7 +31,7 @@ Este plan tiene tres trabajos, uno por hueco. Tamaños relativos, como en los pl
 **Estado:** hecho (13 de noviembre); cifras en [exactitud](../decisiones/EXACTITUD_DEL_TEXTO.md#referencias-revisadas-de-los-originales-privados-plan-4-q2).
 - **Hecho (10 de noviembre):**
   - las referencias de las muestras declaran sus bloques;
-  - las métricas de estructura están en `tools/exactitud.py` y en `src/exactness.rs`, con sus mínimos;
+  - las métricas de estructura están en `tools/exactitud.py` y en `crates/okf-converter/src/exactness.rs`, con sus mínimos;
   - `--draft` escribe borradores con vistas y hoja de revisión;
   - ya hay borradores de 67 páginas de los siete originales privados en `datos_de_prueba/referencias/`.
 - **Hecho (13 de noviembre):**
@@ -51,7 +51,7 @@ Va primero porque fija la vara con la que se miden `Q1` y `Q3`.
 
 1. **Páginas difíciles de cada original privado.** Seleccionar entre 10 y 20 por documento: tablas, índices, figuras con rótulos, varias columnas, código, capitulares, diapositivas y escaneos. `tools/exactitud.py` genera un borrador de su referencia con el texto del bundle en orden de lectura y una vista de cada página. Una persona lo corrige contra la vista. Las referencias se guardan junto a los originales en `datos_de_prueba/` y no se versionan. La documentación las describe solo por su forma y sus cifras.
 2. **Estructura en la referencia.** El formato admite, además del texto de cada página, sus bloques con tipo: encabezado con nivel, párrafo, lista, tabla con filas y celdas, código. Las muestras públicas los obtienen de `create_samples.py`, como hoy el texto.
-3. **Métricas de estructura** en `tools/exactitud.py` y en `src/exactness.rs`:
+3. **Métricas de estructura** en `tools/exactitud.py` y en `crates/okf-converter/src/exactness.rs`:
    - **encabezados:** texto y nivel;
    - **tablas:** celdas en su fila y columna, y tablas que sobran o faltan;
    - **listas:** elementos y su numeración;

@@ -6,8 +6,8 @@ ensamblan en una carpeta temporal y validan el bundle. Reutilizan los límites
 lógicos de `Config::default()` (subida, ZIP, unidades e imágenes). Los errores de
 formato se descartan; los pánicos y fallos de memoria llegan a libFuzzer.
 
-El binario conserva los mismos subcomandos; `src/main.rs` solo llama a `run()` de
-`src/lib.rs`. Los límites de proceso y el gancho de pánico de C3/C4 pertenecen al
+El binario conserva los mismos subcomandos; `crates/okf-converter/src/main.rs` solo llama a `run()` de
+`crates/okf-converter/src/lib.rs`. Los límites de proceso y el gancho de pánico de C3/C4 pertenecen al
 subcomando `convert`, no a los objetivos instrumentados: AddressSanitizer necesita
 reservar espacio virtual y libFuzzer debe conservar el caso que provoca el fallo.
 El arnés limita a 500 MiB de RSS y 300 segundos por entrada; el máximo de entrada
@@ -320,7 +320,7 @@ breves y el presupuesto nocturno de 300 s por objetivo, dio estos resultados en 
 El caso PDF procede de una mutación de la muestra sintética `breve.pdf`. Se redujo
 manualmente a [566 bytes](../../fuzz/regressions/pdf/utf8-object-header.pdf), con un
 encabezado de fuente que empieza por bytes no UTF-8. `has_standalone_obj_keyword`
-en `src/document.rs:25363` de la dependencia usa un índice de bytes para cortar
+en `crates/okf-converter/src/document.rs:25363` de la dependencia usa un índice de bytes para cortar
 un `str`; el índice puede caer dentro del carácter de sustitución U+FFFD.
 
 Se reproduce con:

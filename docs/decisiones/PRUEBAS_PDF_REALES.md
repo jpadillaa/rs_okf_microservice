@@ -294,7 +294,7 @@ Los cinco ZIP finales se validan en contenedores independientes sin red y montaj
 
 ### Markdown del código y alcance de la corrección
 
-`src/pdf/code.rs` reconoce paneles de fondo claro coloreado con margen numerado y texto de hasta 10 puntos o inferior al 85 % de la prosa de referencia de la página. La primera condición permite las páginas dominadas por código, sin prosa suficiente para estimar esa referencia. Reúne todos los renglones dentro de los límites visuales del panel, sin recortar el principio por el valor reconocido de su numeración, y contrasta la sangría con el comienzo de la tinta en la vista. Conserva los caracteres reconocidos y la numeración, incluso cuando un número fue reconocido como una letra. No carga modelos OCR nuevos, no corrige palabras por conjetura y no declara el programa ejecutable.
+`crates/okf-converter/src/pdf/code.rs` reconoce paneles de fondo claro coloreado con margen numerado y texto de hasta 10 puntos o inferior al 85 % de la prosa de referencia de la página. La primera condición permite las páginas dominadas por código, sin prosa suficiente para estimar esa referencia. Reúne todos los renglones dentro de los límites visuales del panel, sin recortar el principio por el valor reconocido de su numeración, y contrasta la sangría con el comienzo de la tinta en la vista. Conserva los caracteres reconocidos y la numeración, incluso cuando un número fue reconocido como una letra. No carga modelos OCR nuevos, no corrige palabras por conjetura y no declara el programa ejecutable.
 
 | Propiedad | Perfil 1.15.0 | Perfil 1.16.0 final |
 | --- | ---: | ---: |

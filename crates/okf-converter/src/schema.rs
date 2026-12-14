@@ -10,7 +10,7 @@ use std::fs;
 /// Esquema de la versión actual del perfil.
 fn schema() -> Value {
     let path = format!(
-        "docs/especificacion/perfil-{}.schema.json",
+        "../../docs/especificacion/perfil-{}.schema.json",
         crate::version::PROFILE
     );
     let text = fs::read_to_string(&path)

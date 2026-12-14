@@ -8,7 +8,7 @@ use std::{path::Path, str::FromStr, time::Duration};
 
 pub fn test_url() -> String {
     std::env::var("OKF_TEST_DATABASE_URL").ok().or_else(|| {
-        dotenvy::from_path_iter(".env").ok()?.filter_map(Result::ok)
+        dotenvy::from_path_iter("../../.env").ok()?.filter_map(Result::ok)
             .find(|(key, _)| key == "OKF_TEST_DATABASE_URL").map(|(_, value)| value)
     }).expect("configura OKF_TEST_DATABASE_URL en .env; nunca se usa la base del servicio para pruebas")
 }
