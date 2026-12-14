@@ -216,3 +216,167 @@ fn pptx_notes_and_hidden_slides() {
             .any(|c| c["text"].as_str().unwrap().contains("alpha"))
     );
 }
+
+fn citation_at<'a>(chunk: &'a Value, needle: &str) -> &'a Value {
+    let text = chunk["text"].as_str().unwrap();
+    chunk["citations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| {
+            let (a, b) = (
+                x["start_byte"].as_u64().unwrap() as usize,
+                x["end_byte"].as_u64().unwrap() as usize,
+            );
+            &text[a..b] == needle
+        })
+        .unwrap_or_else(|| panic!("sin cita para {needle}"))
+}
+
+#[test]
+fn xlsx_region_rows_cite_their_cells() {
+    let out = segment("xlsx/muestras/ventas_trimestrales.xlsx");
+    let units = out.manifest["units"].as_array().unwrap();
+    let region = units
+        .iter()
+        .find(|u| {
+            u["unit_id"]
+                .as_str()
+                .unwrap()
+                .ends_with("/contenido/hoja-002-region-01.md")
+        })
+        .unwrap();
+    let unit_id = region["unit_id"].as_str().unwrap();
+    let rows: Vec<&Value> = out
+        .chunks
+        .iter()
+        .filter(|c| c["unit_id"] == unit_id)
+        .collect();
+    // Las 300 filas de datos, una vez cada una y en orden; la muestra no se duplica.
+    assert_eq!(rows.len(), 300);
+    for (i, c) in rows.iter().enumerate() {
+        let first = format!("A{} Fecha = ", i + 2);
+        assert!(
+            c["text"].as_str().unwrap().starts_with(&first),
+            "fila {}",
+            i + 2
+        );
+    }
+    assert!(
+        !out.chunks
+            .iter()
+            .any(|c| c["text"].as_str().unwrap().contains("| 2 |"))
+    );
+    let row = rows[248];
+    let text = row["text"].as_str().unwrap();
+    assert_eq!(&text[140..146], "777.75");
+    assert!(
+        text.contains("A250 Fecha = 2026-06-07") && text.contains("C250 Producto = Cacao en grano")
+    );
+    let cite = citation_at(row, "777.75");
+    assert_eq!(
+        (cite["start_byte"].as_u64(), cite["end_byte"].as_u64()),
+        (Some(140), Some(146))
+    );
+    assert_eq!(cite["precision"], "cell");
+    assert_eq!(cite["cell_range"], "F250");
+    assert_eq!(cite["span"]["id"], "region");
+    assert_eq!(cite["span"]["range"], "A1:G301");
+    assert_eq!(cite["cell_record"]["formula"], "=D250*E250");
+    // El padre reúne filas vecinas de la región, con los encabezados en columns.
+    let parent = out
+        .parents
+        .iter()
+        .find(|p| p["parent_id"] == row["parent_id"])
+        .unwrap();
+    assert!(parent["text"].as_str().unwrap().contains("A249 Fecha"));
+    assert_eq!(parent["columns"][5], "Importe");
+    assert!(
+        out.parents
+            .iter()
+            .filter(|p| p["unit_id"] == unit_id)
+            .all(|p| p["text"].as_str().unwrap().starts_with('A'))
+    );
+}
+
+#[test]
+fn xlsx_small_regions_hidden_sheets_and_lists() {
+    let out = segment("xlsx/muestras/ventas_trimestrales.xlsx");
+    let units = out.manifest["units"].as_array().unwrap();
+    let hidden = units
+        .iter()
+        .find(|u| {
+            u["unit_id"]
+                .as_str()
+                .unwrap()
+                .ends_with("/contenido/hoja-003.md")
+        })
+        .unwrap();
+    assert_eq!(hidden["chunk_count"], 0);
+    assert_eq!(hidden["notices"][0]["code"], "excluded_by_policy");
+    let all: String = out
+        .chunks
+        .iter()
+        .map(|c| c["text"].as_str().unwrap())
+        .collect();
+    for absent in [
+        "Tasa de cambio objetivo",
+        "Gráfico 1",
+        "=E4/B4-1",
+        "Hoja 1 de 4",
+    ] {
+        assert!(!all.contains(absent), "{absent}");
+    }
+    // Tabla pequeña: la fila real de la columna Fila y la columna del rango.
+    let andina = containing(&out.chunks, "A4 Región = Andina")[0];
+    let cite = citation_at(andina, "140250");
+    assert_eq!(cite["cell_range"], "E4");
+    assert_eq!(cite["span"]["id"], "r-1");
+    assert_eq!(andina["headings"][1], "Resumen de ventas 2026 (A1:F8)");
+    // Lista: la dirección explícita.
+    let fuente = containing(&out.chunks, "A10 A = Fuente:")[0];
+    assert_eq!(
+        citation_at(
+            fuente,
+            "Fuente: sistema comercial, corte al 15 de octubre de 2026."
+        )["cell_range"],
+        "A10"
+    );
+    // Las dos regiones de la hoja no comparten padre.
+    assert_ne!(andina["parent_id"], fuente["parent_id"]);
+}
+
+#[test]
+fn xlsx_partial_source_keeps_its_report_and_status() {
+    let out = segment("xlsx/muestras/libro_con_perdidas.xlsx");
+    assert_eq!(out.manifest["source_status"], "partial");
+}
+
+#[test]
+fn xlsx_region_without_its_csv_is_an_invalid_bundle() {
+    let tmp = tempfile::tempdir().unwrap();
+    let input = okf_microservice::convert_for_tests(
+        Path::new("../../examples/xlsx/muestras/ventas_trimestrales.xlsx"),
+        tmp.path(),
+    )
+    .unwrap();
+    let mut src = ZipArchive::new(fs::File::open(&input).unwrap()).unwrap();
+    let broken = tmp.path().join("sin-csv.zip");
+    let mut w = zip::ZipWriter::new(fs::File::create(&broken).unwrap());
+    for i in 0..src.len() {
+        let f = src.by_index(i).unwrap();
+        if f.name().unwrap().ends_with("hoja-002-region-01.csv") {
+            continue;
+        }
+        w.raw_copy_file(f).unwrap();
+    }
+    w.finish().unwrap();
+    let out = tmp.path().join("salida.zip");
+    match okf_segmenter::segment(&broken, &out, &Caps::default(), LIMITS) {
+        Err(okf_segmenter::Failure::Refused(r)) => {
+            assert_eq!(r.code, okf_segmenter::admission::Code::InvalidBundle, "{r}")
+        }
+        other => panic!("se esperaba invalid_bundle: {other:?}"),
+    }
+    assert!(!out.exists());
+}

@@ -6,6 +6,7 @@
 //! enlaces y el texto alternativo de las imágenes, y quita las cercas del código sin
 //! tocar su sangría.
 use crate::block::{Block, Channel, Cite, Kind, Precision, Run, Span};
+use crate::xlsx;
 use anyhow::{Result, bail};
 use okf_bundle::Format;
 use okf_bundle::markdown::{GENERATED, SPAN_MARKER};
@@ -50,7 +51,9 @@ enum Section {
 fn section(format: Format, heading: &str) -> Option<Section> {
     Some(match (format, heading) {
         (Format::Docx, "Notas al pie" | "Notas finales") => Section::Notes,
-        (Format::Docx | Format::Pptx, "Comentarios de revisión") => Section::Excluded,
+        (Format::Docx | Format::Pptx | Format::Xlsx, "Comentarios de revisión") => {
+            Section::Excluded
+        }
         (Format::Docx, "Revisiones pendientes" | "Texto oculto") => Section::Excluded,
         (Format::Pptx, "Contenido") => Section::Body(Channel::Main),
         (Format::Pptx, "Notas del presentador") => Section::Body(Channel::SpeakerNotes),
@@ -203,6 +206,59 @@ pub fn read(
         if was_first && matches!(kind, Kind::Heading(_)) && text == title.trim() {
             continue;
         }
+        // XLSX: solo aportan texto las regiones marcadas, fila a fila; lo demás (resumen,
+        // fórmulas, gráficos, celdas combinadas, enlaces) es navegación. Los encabezados
+        // quedan como contexto de las filas que introducen.
+        if format == Format::Xlsx {
+            let block = |kind, text: String, runs| Block {
+                kind,
+                channel,
+                text,
+                runs,
+                breaks: Vec::new(),
+                columns: Vec::new(),
+                continued: false,
+                flags: flags.to_vec(),
+                origin: 0,
+            };
+            let rows = match (&span_id, kind) {
+                (None, Kind::Heading(_)) => match unit_span {
+                    Some(span) => vec![block(
+                        kind,
+                        text.clone(),
+                        vec![Run {
+                            start: 0,
+                            end: text.len(),
+                            cite: Arc::new(Cite {
+                                span: span.clone(),
+                                precision: Precision::Unit,
+                                cell_range: None,
+                                cell_record: None,
+                            }),
+                        }],
+                    )],
+                    None => Vec::new(),
+                },
+                (None, _) => Vec::new(),
+                (Some(id), _) => {
+                    let Some(span) = spans.get(id) else {
+                        bail!("el marcador okf-source-span apunta a un localizador inexistente");
+                    };
+                    match kind {
+                        Kind::Table => {
+                            xlsx::table_rows(&table_cells(&events[1..events.len() - 1]), span)
+                        }
+                        Kind::List => xlsx::list_rows(&list_items(&text), span),
+                        _ => Vec::new(),
+                    }
+                }
+            };
+            for mut b in rows {
+                b.origin = out.blocks.len();
+                out.blocks.push(b);
+            }
+            continue;
+        }
         let cite = match &span_id {
             Some(id) => match spans.get(id) {
                 Some(span) => Cite {
@@ -249,6 +305,23 @@ pub fn read(
             },
             origin,
         });
+    }
+    // XLSX: un encabezado sin filas detrás no aporta texto.
+    if format == Format::Xlsx {
+        let keep: Vec<bool> = (0..out.blocks.len())
+            .map(|i| {
+                !matches!(out.blocks[i].kind, Kind::Heading(_))
+                    || out.blocks[i + 1..]
+                        .iter()
+                        .find(|b| !matches!(b.kind, Kind::Heading(_)))
+                        .is_some_and(|b| b.kind == Kind::Row)
+            })
+            .collect();
+        let mut k = keep.into_iter();
+        out.blocks.retain(|_| k.next().unwrap_or(false));
+        for (i, b) in out.blocks.iter_mut().enumerate() {
+            b.origin = i;
+        }
     }
     // Una nota cita el bloque que contiene su llamada si es el único que la contiene;
     // si no, el localizador del concepto.
@@ -452,22 +525,7 @@ fn render(events: &[Event]) -> Option<Rendered> {
             (Kind::Code, text, breaks, Vec::new())
         }
         Tag::Table(_) => {
-            let mut rows: Vec<Vec<String>> = Vec::new();
-            let mut cell = None::<usize>;
-            for (k, e) in inner.iter().enumerate() {
-                match e {
-                    Event::Start(Tag::TableHead) | Event::Start(Tag::TableRow) => {
-                        rows.push(Vec::new())
-                    }
-                    Event::Start(Tag::TableCell) => cell = Some(k + 1),
-                    Event::End(TagEnd::TableCell) => {
-                        if let (Some(from), Some(row)) = (cell.take(), rows.last_mut()) {
-                            row.push(inline(&inner[from..k]).trim().to_owned());
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            let rows = table_cells(inner);
             let columns = rows.first().cloned().unwrap_or_default();
             let lines: Vec<String> = rows.iter().map(|r| r.join(" | ")).collect();
             let (text, breaks) = join_lines(&lines);
@@ -475,6 +533,71 @@ fn render(events: &[Event]) -> Option<Rendered> {
         }
         _ => return None,
     })
+}
+
+/// Celdas de una tabla, fila a fila, con la de encabezado primero.
+pub(crate) fn table_cells(inner: &[Event]) -> Vec<Vec<String>> {
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut cell = None::<usize>;
+    for (k, e) in inner.iter().enumerate() {
+        match e {
+            Event::Start(Tag::TableHead) | Event::Start(Tag::TableRow) => rows.push(Vec::new()),
+            Event::Start(Tag::TableCell) => cell = Some(k + 1),
+            Event::End(TagEnd::TableCell) => {
+                if let (Some(from), Some(row)) = (cell.take(), rows.last_mut()) {
+                    row.push(inline(&inner[from..k]).trim().to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    rows
+}
+
+/// Primera tabla después del encabezado `heading` de un cuerpo Markdown.
+pub fn table_after(body: &str, heading: &str) -> Option<Vec<Vec<String>>> {
+    let events: Vec<Event> = Parser::new_ext(body, Options::ENABLE_TABLES).collect();
+    let mut in_heading = None::<usize>;
+    let mut found = false;
+    for (k, e) in events.iter().enumerate() {
+        match e {
+            Event::Start(Tag::Heading { .. }) => in_heading = Some(k + 1),
+            Event::End(TagEnd::Heading(_)) => {
+                if let Some(from) = in_heading.take() {
+                    found = inline(&events[from..k]).trim() == heading;
+                }
+            }
+            Event::Start(Tag::Table(_)) if found => {
+                let end = events[k..]
+                    .iter()
+                    .position(|e| matches!(e, Event::End(TagEnd::Table)))?;
+                return Some(table_cells(&events[k + 1..k + end]));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Elementos de una lista ya escrita: una línea `- ` o `N. ` abre uno; las sangradas lo
+/// continúan.
+fn list_items(text: &str) -> Vec<String> {
+    let mut items: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let item = line.strip_prefix("- ").or_else(|| {
+            let (n, rest) = line.split_once(". ")?;
+            n.bytes().all(|b| b.is_ascii_digit()).then_some(rest)
+        });
+        match (item, items.last_mut()) {
+            (Some(item), _) => items.push(item.to_owned()),
+            (None, Some(last)) => {
+                last.push('\n');
+                last.push_str(line.trim_start());
+            }
+            (None, None) => items.push(line.to_owned()),
+        }
+    }
+    items
 }
 
 fn join_lines(lines: &[String]) -> (String, Vec<usize>) {

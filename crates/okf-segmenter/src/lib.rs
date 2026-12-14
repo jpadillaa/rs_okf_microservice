@@ -10,6 +10,7 @@ pub mod output;
 pub mod reader;
 pub mod server;
 pub mod verify;
+pub mod xlsx;
 
 use admission::{Code, Refusal};
 use okf_bundle::Limits;
@@ -99,6 +100,50 @@ pub fn unit_result(
         });
         return Ok(result);
     }
+    if let Some(region) = &unit.region {
+        let span = unit
+            .unit_span
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("la región no declara su localizador"))?;
+        let csv = region
+            .csv
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("falta el CSV de datos completos de la región"))?;
+        let headers = reader::table_after(&unit.body, "Esquema")
+            .unwrap_or_default()
+            .into_iter()
+            .skip(1)
+            .filter_map(|r| Some((r.first()?.clone(), r.get(1)?.clone())))
+            .collect();
+        let blocks = xlsx::region_rows(&xlsx::Region {
+            span,
+            header_row: header_row(&unit.body),
+            headers,
+            csv,
+            cells: region.cells.as_deref(),
+        })?;
+        result.parents = engine::segment(
+            blocks
+                .into_iter()
+                .enumerate()
+                .map(|(i, mut b)| {
+                    b.origin = i;
+                    b.flags = unit.flags.clone();
+                    b
+                })
+                .collect(),
+            &unit.title,
+            caps,
+        );
+        if result.parents.is_empty() {
+            result.notices.push(Notice {
+                code: "no_text",
+                detail: "La región no tiene filas de datos con contenido.".into(),
+                span_id: None,
+            });
+        }
+        return Ok(result);
+    }
     let read = reader::read(
         &unit.body,
         &unit.title,
@@ -151,6 +196,18 @@ pub fn unit_result(
         });
     }
     Ok(result)
+}
+
+/// Fila de encabezado que declara el concepto de una región: «encabezado en la fila N»
+/// (tabla de Excel) o «Encabezado detectado en la fila N».
+fn header_row(body: &str) -> Option<u32> {
+    let at = body
+        .find("ncabezado en la fila ")
+        .or_else(|| body.find("ncabezado detectado en la fila "))?;
+    let rest = &body[at..];
+    let rest = &rest[rest.find("fila ")? + 5..];
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
 }
 
 #[cfg(test)]
