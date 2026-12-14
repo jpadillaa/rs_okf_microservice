@@ -6,6 +6,7 @@ pub mod block;
 pub mod config;
 pub mod engine;
 pub mod inventory;
+pub mod isolation;
 pub mod output;
 pub mod reader;
 pub mod server;

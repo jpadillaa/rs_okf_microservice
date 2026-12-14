@@ -29,6 +29,14 @@ fn settings(work: &Path) -> Settings {
         max_upload: 512 << 20,
         slots: 1,
         timeout: Duration::from_secs(120),
+        upload_timeout: Duration::from_secs(60),
+        download_timeout: Duration::from_secs(60),
+        shutdown_grace: Duration::from_secs(5),
+        child: okf_segmenter::isolation::ChildLimits {
+            memory_mb: 2048,
+            cpu_s: 120,
+            output_mb: 1024,
+        },
         exe: PathBuf::from(env!("CARGO_BIN_EXE_okf-segmenter")),
     }
 }

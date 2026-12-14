@@ -25,7 +25,7 @@ El conversor extrae y valida el documento. El segmentador decide qué texto agru
 | --- | --- |
 | `200 application/zip` | Resultado completo de la operación descrito en la sección 2, incluso si el origen es parcial o hay cero fragmentos. Se termina de validar la salida antes de comenzar la respuesta. |
 | `400` / `415` | `invalid_archive` para un cuerpo vacío o ZIP ilegible, o `unsupported_media_type` si el tipo de contenido es incorrecto. |
-| `413` | `limit_exceeded` si la entrada supera los límites documentados del despliegue en bytes comprimidos, bytes expandidos o número de entradas. |
+| `413` | `limit_exceeded` si la entrada supera los límites documentados del despliegue en bytes comprimidos, bytes expandidos o número de entradas, o si su procesamiento supera los límites de memoria, CPU o tamaño de salida de la réplica. |
 | `422` | `unsupported_profile`, `unsupported_format` o `invalid_bundle`. Este último incluye una huella discordante, una ruta insegura, un marcador roto o la ausencia de un recurso obligatorio. |
 | `500` | `internal_error` si la entrega no supera la verificación previa a la descarga. La salida no se publica. |
 | `503` | `temporarily_unavailable` si el servicio no puede terminar por capacidad o por un fallo transitorio. Es seguro reenviar el mismo ZIP. |

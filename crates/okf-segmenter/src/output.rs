@@ -34,6 +34,12 @@ pub struct Summary {
     pub segmentation_status: &'static str,
     pub parent_count: usize,
     pub chunk_count: usize,
+    /// Formato del original (`pdf`, `docx`, `pptx`, `xlsx`).
+    pub format: String,
+    /// Unidades del inventario.
+    pub unit_count: usize,
+    /// Avisos por código, en orden alfabético: causas de omisión para las métricas.
+    pub notices: std::collections::BTreeMap<&'static str, usize>,
 }
 
 #[derive(Serialize)]
@@ -332,5 +338,14 @@ pub fn write(
         segmentation_status,
         parent_count,
         chunk_count,
+        format: format.to_owned(),
+        unit_count: results.len(),
+        notices: results
+            .iter()
+            .flat_map(|r| &r.notices)
+            .fold(Default::default(), |mut m, n| {
+                *m.entry(n.code).or_default() += 1;
+                m
+            }),
     })
 }
