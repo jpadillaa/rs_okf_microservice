@@ -73,6 +73,7 @@ flowchart TD
 | [Compilación y empaquetado Docker](decisiones/COMPILACION_DOCKER.md) | Caché de dependencias, BuildKit local y en CI, runtime sobre `scratch` y mediciones de tamaño y reconstrucción. |
 | [OCR local](decisiones/OCR_LOCAL.md) | OCR opcional de los PDF escaneados: motor y modelos elegidos, alternativas, ajustes medidos (enderezado, anchos fijos, tamaño por la tinta), exactitud, tiempo y memoria, y la detección de servidor opcional (`OKF_OCR_MODEL`). |
 | [Pruebas de calidad y carga con PDF reales](decisiones/PRUEBAS_PDF_REALES.md) | Método repetible, evaluación de texto y estructura, recursos y carga con tres PDF privados (346, 65 y 575 páginas); formularios, tablas, diagramas, capturas, listados OCR, carga sostenida y rendimiento de la conversión. Cuatro artículos de arXiv con plantillas de congreso (perfil 1.25.0), y cuatro PDF no vistos para las ligaduras y los títulos en negrita (perfil 1.27.0). |
+| [Aceptación del segmentador](decisiones/ACEPTACION_SEGMENTADOR.md) | Imagen del segmentador, integración por HTTP con los 32 ZIP del corpus, identidad de las entregas, capacidad de una réplica y límites de despliegue (plan 5, SEG7). |
 
 ### Estado y planes
 

@@ -87,6 +87,46 @@ RUN mkdir -p /rootfs/tmp /rootfs/etc \
         | sort -u \
         | xargs cp --parents -L -t /rootfs
 
+FROM dependencies AS build-segmenter
+COPY Cargo.toml Cargo.lock ./
+COPY crates/okf-bundle ./crates/okf-bundle
+COPY crates/okf-segmenter ./crates/okf-segmenter
+COPY crates/okf-converter/Cargo.toml crates/okf-converter/build.rs ./crates/okf-converter/
+COPY crates/okf-converter/src ./crates/okf-converter/src
+COPY crates/okf-converter/migrations ./crates/okf-converter/migrations
+# El esquema del perfil y el vocabulario cl100k_base van dentro del ejecutable.
+COPY docs/especificacion/perfil-1.28.0.schema.json ./docs/especificacion/perfil-1.28.0.schema.json
+RUN --mount=type=cache,id=okf-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=okf-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    cargo build --release --locked -p okf-segmenter \
+    && cp target/release/okf-segmenter /okf-segmenter
+
+FROM ${RUST_IMAGE} AS rootfs-segmenter
+# Mismo criterio que la etapa rootfs del conversor; /work es el área temporal de las
+# peticiones, propiedad del UID 10001.
+COPY --from=build-segmenter /okf-segmenter /okf-segmenter
+RUN mkdir -p /rootfs/tmp /rootfs/work \
+    && chmod 1777 /rootfs/tmp \
+    && chown 10001:10001 /rootfs/work && chmod 700 /rootfs/work \
+    && ldd /okf-segmenter \
+        | awk '$2 == "=>" && $3 ~ /^\// { print $3 } $1 ~ /^\// { print $1 }' \
+        | sort -u \
+        | xargs cp --parents -L -t /rootfs
+
+# Imagen del segmentador (plan 5, SEG7): `docker build --target segmenter`. Sin red de
+# salida, base de datos ni modelos; cada petición corre en un hijo aislado.
+FROM scratch AS segmenter
+WORKDIR /
+COPY --from=rootfs-segmenter /rootfs /
+COPY --from=build-segmenter /okf-segmenter /usr/local/bin/okf-segmenter
+ENV OKF_SEG_ADDR=0.0.0.0:8090 \
+    OKF_SEG_WORK_DIR=/work
+USER 10001:10001
+EXPOSE 8090
+ENTRYPOINT ["/usr/local/bin/okf-segmenter"]
+CMD ["serve"]
+
+# Imagen del conversor: la etapa final, la que se construye sin --target.
 FROM scratch AS runtime
 # Sin passwd ni shell: el proceso usa el UID 10001 numérico. /tmp y nsswitch.conf vienen
 # de la etapa rootfs; un directorio de trabajo accesible permite buscar el .env opcional.
