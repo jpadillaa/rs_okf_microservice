@@ -10,3 +10,5 @@
 !crates/okf-converter/src/
 !crates/okf-converter/migrations/
 !crates/okf-converter/build.rs
+# El segmentador incluye en su ejecutable el esquema del perfil que admite.
+!docs/especificacion/perfil-1.28.0.schema.json

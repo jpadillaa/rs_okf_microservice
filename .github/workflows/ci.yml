@@ -92,3 +92,19 @@ jobs:
       # la descarga de los cuatro bundles.
       - name: Prueba de humo
         run: tools/smoke.sh okf-microservice:smoke
+      - name: Construir la imagen del segmentador
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: segmenter
+          load: true
+          tags: okf-segmenter:smoke
+          build-args: OKF_BUILD_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=okf-image-linux-amd64
+      - uses: astral-sh/setup-uv@v6
+      # Plan 5, SEG7: los 32 ZIP que publica la imagen del conversor, segmentados por
+      # HTTP y verificados cita a cita, de uno en uno y con carga concurrente.
+      - name: Corpus del segmentador
+        run: tools/seg_corpus.sh okf-microservice:smoke target/seg-corpus
+      - name: Aceptación del segmentador
+        run: tools/seg_smoke.sh okf-segmenter:smoke target/seg-corpus
