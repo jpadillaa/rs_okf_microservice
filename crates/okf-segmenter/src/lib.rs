@@ -57,7 +57,7 @@ pub fn segment(
         .units
         .iter()
         .map(|unit| {
-            unit_result(unit, caps).map_err(|e| {
+            unit_result(unit, caps, admitted.format).map_err(|e| {
                 Failure::Refused(Refusal {
                     code: Code::InvalidBundle,
                     message: format!("{}: {e:#}", unit.path),
@@ -85,7 +85,11 @@ pub fn segment(
 }
 
 /// Padres, hijos y avisos de una unidad.
-pub fn unit_result(unit: &inventory::Unit, caps: &config::Caps) -> anyhow::Result<UnitResult> {
+pub fn unit_result(
+    unit: &inventory::Unit,
+    caps: &config::Caps,
+    format: okf_bundle::Format,
+) -> anyhow::Result<UnitResult> {
     let mut result = UnitResult::default();
     if let Some(detail) = &unit.excluded {
         result.notices.push(Notice {
@@ -101,7 +105,23 @@ pub fn unit_result(unit: &inventory::Unit, caps: &config::Caps) -> anyhow::Resul
         &unit.spans,
         unit.unit_span.as_ref(),
         &unit.flags,
+        format,
     )?;
+    if read.hidden {
+        result.notices.push(Notice {
+            code: "excluded_by_policy",
+            detail: "Diapositiva oculta en la presentación original.".into(),
+            span_id: None,
+        });
+        return Ok(result);
+    }
+    for section in &read.excluded {
+        result.notices.push(Notice {
+            code: "excluded_by_policy",
+            detail: format!("Sección «{section}» del conversor: fuera del texto buscable."),
+            span_id: None,
+        });
+    }
     if read.coarse > 0 {
         result.notices.push(Notice {
             code: "coarse_citation",
@@ -173,7 +193,7 @@ mod tests {
         let caps = config::Caps::default();
         let mut hidden = unit("Texto.\n", &["seccion"], true);
         hidden.excluded = Some("oculta".into());
-        let r = unit_result(&hidden, &caps).unwrap();
+        let r = unit_result(&hidden, &caps, okf_bundle::Format::Pdf).unwrap();
         assert_eq!(
             (codes(&r), r.parents.len()),
             (vec!["excluded_by_policy"], 0)
@@ -182,11 +202,17 @@ mod tests {
         let r = unit_result(
             &unit("<!-- okf-generated -->\nNota.\n", &["seccion"], true),
             &caps,
+            okf_bundle::Format::Pdf,
         )
         .unwrap();
         assert_eq!((codes(&r), r.parents.len()), (vec!["no_text"], 0));
 
-        let r = unit_result(&unit("Sin marcador.\n", &["seccion"], true), &caps).unwrap();
+        let r = unit_result(
+            &unit("Sin marcador.\n", &["seccion"], true),
+            &caps,
+            okf_bundle::Format::Pdf,
+        )
+        .unwrap();
         assert_eq!(codes(&r), ["coarse_citation"]);
         assert_eq!(r.notices[0].span_id.as_deref(), Some("seccion"));
         assert_eq!(
@@ -195,7 +221,12 @@ mod tests {
         );
 
         let body = "Sin marcador.\n\n<!-- okf-source-span: b-1 -->\nCon marcador.\n";
-        let r = unit_result(&unit(body, &["seccion", "b-1"], false), &caps).unwrap();
+        let r = unit_result(
+            &unit(body, &["seccion", "b-1"], false),
+            &caps,
+            okf_bundle::Format::Pdf,
+        )
+        .unwrap();
         assert_eq!(codes(&r), ["uncitable_text"]);
         assert_eq!(r.parents[0].fragment.text, "Con marcador.");
     }
