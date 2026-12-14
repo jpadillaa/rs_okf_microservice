@@ -83,7 +83,7 @@ flowchart TD
 | [Plan 2: calidad y robustez](planes/PLAN_2_CALIDAD_Y_ROBUSTEZ.md) | Regresión, entradas hostiles, operación y contrato: bundles de referencia, aislamiento, fuzzing, salud, retención y versiones. |
 | [Plan 3: contrato de salida para el RAG](planes/PLAN_3_CONTRATO_DE_SALIDA_PARA_RAG.md) | Lo que faltaba del contrato que pide el pipeline RAG: identificadores de conversión y de unidad, versiones del documento, configuración usada, relaciones entre unidades, referencias no resueltas, coordenadas, permisos, texto generado y esquema del frontmatter. |
 | [Plan 4: completitud y exactitud del texto](planes/PLAN_4_COMPLETITUD_Y_EXACTITUD_DEL_TEXTO.md) | Tres trabajos: referencias revisadas de originales reales y métricas de estructura, texto dentro de imágenes y escaneos largos, y defectos de maquetación residuales. |
-| [Plan 5. Implementación del MVP de segmentación para RAG](planes/PLAN_5_MVP_SEGMENTACION_PARA_RAG.md) | Siete etapas con dependencias y criterios de aceptación, desde el validador compartido hasta la verificación de citas en los cuatro formatos. |
+| [Plan 5. Implementación del MVP de segmentación para RAG](planes/PLAN_5_MVP_SEGMENTACION_PARA_RAG.md) | Ocho etapas con dependencias y criterios de aceptación, desde la conversión del repositorio en un workspace y el validador compartido hasta la verificación de citas en los cuatro formatos. |
 
 ## Ejemplos por formato
 
