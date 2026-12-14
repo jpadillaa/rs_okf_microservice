@@ -53,6 +53,13 @@ def post(url: str, body: bytes) -> tuple[int, bytes]:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
+    except (urllib.error.URLError, ConnectionError) as e:
+        # Sin cupo, el servicio responde 503 y cierra sin leer el cuerpo; si el cliente
+        # aún lo envía, ve la conexión rota en lugar de la respuesta.
+        reason = getattr(e, "reason", e)
+        if isinstance(reason, ConnectionError):
+            return 503, str(reason).encode()
+        raise
 
 
 def frontmatter(text: str) -> dict:

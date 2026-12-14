@@ -29,7 +29,7 @@ Sin red de salida, base de datos ni modelos. Al arrancar, el registro indica si 
 - el 100 % de las citas de padres e hijos: intervalo dentro del texto y en límites de carácter UTF-8, localizador idéntico al del concepto en el bundle (frontmatter o archivo `block_spans`) y, con precisión `cell`, `cell_range` dentro del rango de la región;
 - los pasajes conocidos de SEG3 a SEG5: `u-2` con sus cajas en `informe_tecnico`; `F_1=(2PR)/(P+R)` en `b-7` en `guia_tecnica`; la ecuación de la forma 4 en `rich`; y, en `ventas_trimestrales`, los bytes `[140, 146)` de la fila 250, que son `777.75`, citados en `F250` con la fórmula `=D250*E250`.
 
-Ante un `503`, el cliente reintenta el mismo ZIP y cuenta el reintento. La CI ejecuta la misma aceptación en cada pull request: genera el corpus con la imagen del conversor recién construida (`tools/seg_corpus.sh`) y lo envía a la imagen del segmentador.
+Ante un `503`, el cliente reintenta el mismo ZIP y cuenta el reintento. Sin cupo libre, el servicio responde y cierra antes de leer el cuerpo, así que un cliente que aún envía puede ver la conexión rota en lugar del `503`; el script la trata igual. La CI ejecuta la misma aceptación en cada pull request: genera el corpus con la imagen del conversor recién construida (`tools/seg_corpus.sh`) y lo envía a la imagen del segmentador.
 
 ## 3. Identidad de las entregas
 
