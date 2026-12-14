@@ -55,6 +55,24 @@ services:
     networks: [backend]
     stop_grace_period: 35s
     restart: unless-stopped
+  # Segmentador para RAG (plan 5): opcional, con `--profile segmentador`. No usa la base
+  # de datos ni los archivos del conversor; recibe el ZIP de un bundle y devuelve los
+  # fragmentos. Cada petición corre en un hijo sin sockets y su área temporal se borra.
+  segmenter:
+    profiles: [segmentador]
+    build:
+      context: .
+      target: segmenter
+    image: okf-segmenter:local
+    environment:
+      OKF_SEG_SLOTS: ${OKF_SEG_SLOTS:-1}
+    ports:
+      - "127.0.0.1:${OKF_SEG_PORT:-8090}:8090"
+    tmpfs:
+      - /tmp
+    # El apagado espera hasta OKF_SEG_SHUTDOWN_GRACE_S (30 s) a las peticiones en curso.
+    stop_grace_period: 35s
+    restart: unless-stopped
 
 networks:
   backend:

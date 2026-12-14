@@ -110,6 +110,7 @@ La primera entrega implementó la ruta completa con PPTX; la segunda añadió el
 | `OKF_SEG_PARENT_MAX_TOKENS` | `2000` | Segmentador: tope de tokens de `text` de un padre, de 4 × `OKF_SEG_CHILD_MAX_TOKENS` a 8000. Se lee del entorno o del archivo de variables; un valor no entero o fuera de rango impide arrancar. |
 | `OKF_SEG_CHILD_MAX_TOKENS` | `256` | Segmentador: tope de tokens de `text` de un hijo, de 64 a 512. Mismas reglas de lectura. |
 | `OKF_SEG_ADDR` | `0.0.0.0:8090` | Segmentador: dirección de escucha de `okf-segmenter serve`. |
+| `OKF_SEG_PORT` | 8090 | Segmentador en Compose (perfil `segmentador`): puerto de `127.0.0.1` que publica el servicio; no lo lee el ejecutable. |
 | `OKF_SEG_WORK_DIR` | `<temporal>/okf-segmenter` | Segmentador: área temporal de las peticiones; sus restos `req-*` se borran al arrancar. |
 | `OKF_SEG_SLOTS` | 1 | Segmentador: peticiones simultáneas por réplica; sin cupo libre, `503`. |
 | `OKF_SEG_TIMEOUT_S` | 300 | Segmentador: duración máxima del proceso hijo de una petición. |

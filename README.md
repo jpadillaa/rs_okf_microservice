@@ -312,6 +312,23 @@ En [Compilación y empaquetado Docker](docs/decisiones/COMPILACION_DOCKER.md) se
 
 </details>
 
+### Segmentador para RAG
+
+El segmentador es un servicio aparte y opcional: recibe el ZIP que entrega `GET /jobs/{id}/bundle` y devuelve los fragmentos padre e hijo con sus citas ([especificación](docs/especificacion/SEGMENTACION_PARA_RAG.md)). No usa PostgreSQL ni los archivos del conversor. Se construye y se inicia con su perfil:
+
+```bash
+docker compose --profile segmentador build segmenter
+docker compose --profile segmentador up -d --no-build segmenter
+```
+
+Escucha en `127.0.0.1:8090` (`OKF_SEG_PORT` lo cambia) y atiende una petición a la vez (`OKF_SEG_SLOTS`); si está ocupado responde `503` y la petición se repite. [La salud](http://127.0.0.1:8090/health) responde `ok`. Para segmentar un bundle ya descargado:
+
+```bash
+curl -fsS -H 'Content-Type: application/zip' --data-binary @bundle.zip -o fragmentos.zip http://127.0.0.1:8090/v1/segmentations
+```
+
+Las demás variables `OKF_SEG_*` y sus límites están en la [arquitectura técnica](docs/arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md), y la capacidad medida en la [aceptación del segmentador](docs/decisiones/ACEPTACION_SEGMENTADOR.md).
+
 ## Probar los endpoints con Swagger UI
 
 **Swagger UI es la pantalla de pruebas de la API.** Con el servicio iniciado, la interfaz está disponible en [http://127.0.0.1:8080/docs/](http://127.0.0.1:8080/docs/). Cada *endpoint* es una dirección de la API que permite realizar una operación, como subir o descargar un archivo.
