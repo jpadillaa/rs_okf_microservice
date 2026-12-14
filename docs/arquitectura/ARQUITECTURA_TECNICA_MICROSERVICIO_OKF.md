@@ -107,7 +107,9 @@ La primera entrega implementó la ruta completa con PPTX; la segunda añadió el
 | `OKF_TEST_DATABASE_URL` | Obligatoria para pruebas de persistencia | Base desechable de pruebas; cada caso usa un esquema aislado. Nunca se sustituye por la conexión del servicio. |
 | `OKF_DATA_DIR` | `data` (`/data` en la imagen) | Raíz de originales, intentos y publicaciones; la base está en PostgreSQL. |
 | `OKF_SWAGGER_ENABLED` | `true` | `true` habilita Swagger UI y OpenAPI; `false` deshabilita `/docs`, `/docs/`, sus recursos y `/api-docs/openapi.json` (`404`). Se lee al arrancar; admite solo `true` o `false`. |
-| `OKF_SEG_CORPUS` | sin definir | Solo pruebas del segmentador: carpeta del corpus que genera `tools/seg_corpus.sh`; con ella, la prueba de integración admite cada ZIP de su `manifest.json`. Sin ella, se omite. |
+| `OKF_SEG_PARENT_MAX_TOKENS` | `2000` | Segmentador: tope de tokens de `text` de un padre, de 4 × `OKF_SEG_CHILD_MAX_TOKENS` a 8000. Se lee del entorno o del archivo de variables; un valor no entero o fuera de rango impide arrancar. |
+| `OKF_SEG_CHILD_MAX_TOKENS` | `256` | Segmentador: tope de tokens de `text` de un hijo, de 64 a 512. Mismas reglas de lectura. |
+| `OKF_SEG_CORPUS` | sin definir | Solo pruebas del segmentador: carpeta del corpus que genera `tools/seg_corpus.sh`; con ella, las pruebas de integración admiten, segmentan y verifican cada ZIP de su `manifest.json`. Sin ella, se omiten. |
 | `OKF_UPDATE_GOLDEN` | sin definir | Solo pruebas: su presencia regenera los golden; no modifica listas ni umbrales de cobertura. |
 | `OKF_CORPUS_DIR` | `examples/pptx/corpus` | Solo pruebas PPTX: carpeta del corpus alternativo local. |
 | `OKF_DOCX_CORPUS_DIR` | `examples/docx/corpus` | Solo pruebas DOCX: carpeta del corpus alternativo local. |
