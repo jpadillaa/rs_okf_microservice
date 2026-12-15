@@ -16,7 +16,13 @@ import sys
 KNOWN_PANICS = {
     # Corte de un `str` dentro de U+FFFD en has_standalone_obj_keyword (pdf_oxide#2995),
     # ver docs/decisiones/FUZZING.md#primera-campaña-completa-y-hallazgo-pendiente.
-    "pdf": {"pdf_oxide-0.3.78/src/document.rs:25363:"},
+    # Desbordamiento de `start_gid + offset` al leer el formato 12 de la tabla cmap de una
+    # fuente TrueType (ejecución 47890971091 del 7-12-2026); sin comprobación de
+    # desbordamiento, como en el ejecutable distribuido, la suma da la vuelta.
+    "pdf": {
+        "pdf_oxide-0.3.78/src/document.rs:25363:",
+        "pdf_oxide-0.3.78/src/fonts/truetype_cmap.rs:509:",
+    },
 }
 # Ubicación dentro de una dependencia del registro: `<crate>-<versión>/src/<archivo>:<línea>:`.
 PANIC = re.compile(r"panicked at \S*/([\w-]+-\d+\.\d+\.\d+[^/\s]*/src/\S+?:\d+:)\d+:")
