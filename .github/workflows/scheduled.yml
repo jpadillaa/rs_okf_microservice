@@ -114,9 +114,12 @@ jobs:
           ASAN_OPTIONS: quarantine_size_mb=32:thread_local_quarantine_size_kb=256:malloc_context_size=10
         run: |
           opciones=(-timeout=300 -rss_limit_mb=500 -max_len=104857600)
-          # El renderizado PPTX de una entrada del corpus llega a 438 MB con ASan y el
-          # instrumentador lo pasa de 500 MB; con 1000 MB completó las dos horas en local.
-          [ "$FORMATO" = pptx ] && opciones=(-timeout=300 -rss_limit_mb=1000 -max_len=104857600)
+          # PPTX y PDF necesitan 1000 MB: el renderizado PPTX de una entrada del corpus llega
+          # a 438 MB con ASan, y el proceso PDF crece de 170 MB a casi 500 MB a lo largo de
+          # la campaña (cuarentena de ASan y búfer de 100 MB de max_len).
+          case "$FORMATO" in
+            pptx|pdf) opciones=(-timeout=300 -rss_limit_mb=1000 -max_len=104857600) ;;
+          esac
           # Cada entrada PDF tarda de segundos a más de un minuto con ASan: el tiempo de
           # ejecución pesa en la energía de cada entrada.
           [ "$FORMATO" = pdf ] && opciones+=(-entropic_scale_per_exec_time=1)
