@@ -259,12 +259,12 @@ fórmulas y no cuentan para XLSX: sumaban 1821 s de mutación sin fallos.
 La tabla recoge las ejecuciones de GitHub Actions desde el 6 de noviembre. El objetivo
 por formato es de 7200 s de mutación. Se actualiza con `python3 tools/fuzz_report.py`.
 
-| Formato | Acumulado | Origen | Estado |
+| Formato | Acumulado (15 de diciembre) | Origen | Estado |
 | --- | ---: | --- | --- |
-| XLSX | 0 s | Empieza con las semillas estáticas el 16 de noviembre. | Pendiente |
-| PPTX | 69 s | Noche del 7 de noviembre; las demás solo cargaron el corpus. | Pendiente |
-| DOCX | 1796 s | Ocho ejecuciones, del 7 al 12 de noviembre. | Pendiente |
-| PDF | 1066 s | Cuatro ejecuciones, cada una hasta el pánico conocido. | Pendiente; además espera la corrección de `pdf_oxide` |
+| XLSX | 7200 s | Rotación del 14 de diciembre, sobre `b62f682`: 1 876 113 ejecuciones sin fallos. | Cumplido |
+| PPTX | 732 s | La rotación del 23 de noviembre se detuvo por `out-of-memory` con el límite de 500 MB (501 MB usados), el caso descrito en la verificación local. | Pendiente |
+| DOCX | 16 170 s | Ejecución manual del 15 de diciembre, sobre `b62f682`: 120 min y 1 125 536 ejecuciones sin fallos ([ejecución](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/49537127163)). Se suma a las ocho de noviembre. | Cumplido |
+| PDF | 1416 s | La rotación del 7 de diciembre se detuvo en el pánico conocido. | Pendiente; además espera la corrección de `pdf_oxide` |
 
 **Verificación local de XLSX del 18 de noviembre de 2026.** Tras corregir la lectura de
 argumentos del lanzador, una campaña en Linux ARM64 con las tres semillas estáticas públicas
