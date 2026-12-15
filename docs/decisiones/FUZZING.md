@@ -262,9 +262,9 @@ por formato es de 7200 s de mutación. Se actualiza con `python3 tools/fuzz_repo
 | Formato | Acumulado (15 de diciembre) | Origen | Estado |
 | --- | ---: | --- | --- |
 | XLSX | 7200 s | Rotación del 14 de diciembre, sobre `b62f682`: 1 876 113 ejecuciones sin fallos. | Cumplido |
-| PPTX | 732 s | La rotación del 23 de noviembre se detuvo por `out-of-memory` con el límite de 500 MB (501 MB usados), el caso descrito en la verificación local. | Pendiente |
+| PPTX | 732 s | La rotación del 23 de noviembre se detuvo por `out-of-memory` con el límite de 500 MB (501 MB usados), el caso descrito en la verificación local. Desde el 15 de diciembre el flujo usa 1000 MB para PPTX. | Pendiente |
 | DOCX | 16 170 s | Ejecución manual del 15 de diciembre, sobre `b62f682`: 120 min y 1 125 536 ejecuciones sin fallos ([ejecución](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/49537127163)). Se suma a las ocho de noviembre. | Cumplido |
-| PDF | 1416 s | La rotación del 7 de diciembre se detuvo en el pánico conocido. | Pendiente; además espera la corrección de `pdf_oxide` |
+| PDF | 1416 s | La rotación del 7 de diciembre se detuvo a los 349 s en un segundo pánico de `pdf_oxide`, distinto del conocido ([segundo pánico](#segundo-pánico-de-pdf_oxide-desbordamiento-en-la-tabla-cmap)). Desde el 15 de diciembre ambos se tratan como defectos abiertos de la dependencia. | Pendiente; además espera la corrección de `pdf_oxide` |
 
 **Verificación local de XLSX del 18 de noviembre de 2026.** Tras corregir la lectura de
 argumentos del lanzador, una campaña en Linux ARM64 con las tres semillas estáticas públicas
@@ -297,7 +297,8 @@ Ninguna campaña encontró fallos:
 - **PPTX necesitó `-rss_limit_mb=1000`.** Con 500 MB una entrada del corpus agotó la
   memoria del arnés (421 MB con el código nuevo y 438 MB con el anterior para la misma
   entrada), así que no depende de este cambio. La rotación semanal de PPTX en la CI usa
-  500 MB y puede toparse con el mismo límite; el flujo no se ha modificado.
+  500 MB y se topó con ese límite el 23 de noviembre; desde el 15 de diciembre el flujo
+  usa 1000 MB solo para PPTX. Los demás formatos conservan 500 MB.
 - Dos intentos de PPTX se descartaron antes de esta campaña: uno por la suspensión del
   equipo, y otro porque el corpus había crecido a 1734 entradas (194 MB) y su carga
   provocó un `timeout` espurio. La campaña válida partió de las siete semillas estáticas
@@ -362,3 +363,24 @@ prueba de contención por una regresión sin pánico y acumular las dos horas po
 
 El usuario decidió conservar esta contención y dejar C5 abierto mientras se resuelve
 en la dependencia, sin incorporar una copia parcheada de `pdf_oxide` al repositorio.
+
+### Segundo pánico de `pdf_oxide`: desbordamiento en la tabla cmap
+
+La rotación PDF del 7 de diciembre de 2026 (ejecución `47890971091`, commit `30e7d24`) se
+detuvo tras 349 s de mutación en otro pánico de `pdf_oxide` 0.3.78:
+`attempt to add with overflow` en `src/fonts/truetype_cmap.rs:509`. Al leer el formato 12
+de la tabla cmap de una fuente TrueType, la dependencia suma `start_gid + offset` en `u32`
+con valores que vienen del archivo. El caso, de 190 KB y mutado de las semillas públicas,
+está en [`fuzz/regressions/pdf/truetype-cmap-overflow.pdf`](../../fuzz/regressions/pdf/truetype-cmap-overflow.pdf).
+
+El pánico solo existe con la comprobación de desbordamiento activa, como en el arnés de
+fuzzing y en las pruebas. El ejecutable distribuido se compila en `release`, sin esa
+comprobación: la suma da la vuelta y el identificador de glifo resultante es incorrecto,
+pero el proceso no se detiene. Un rango de caracteres muy amplio sí alarga la lectura; el
+tiempo máximo del proceso de conversión lo acota.
+
+Es un defecto de un tercero, como el primero, y se trata igual desde el 15 de diciembre: su
+ubicación está en `KNOWN_PANICS` (`tools/fuzz_triage.py`) y el caso en `OPEN`
+(`tools/fuzz_seeds.py`). Una campaña que lo reencuentra conserva el caso y continúa con el
+tiempo que le queda; cualquier otro fallo la deja en rojo. Al actualizar `pdf_oxide`, la
+ubicación deja de coincidir y la campaña vuelve a fallar si el defecto persiste.

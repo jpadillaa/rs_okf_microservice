@@ -17,7 +17,7 @@ Las cuatro entregas previstas están implementadas: el servicio convierte PPTX, 
 | Los cuatro formatos (PPTX, DOCX, XLSX, PDF) | Hecho | Evidencia con documentos reales: DOCX guardado por Word y libros XLSX. |
 | Servicio (API, worker, cola, validador, límites, retención, salud) | Hecho | Nada pendiente; no incluye autenticación (§4). |
 | Contrato de salida para el RAG ([plan 3](../planes/PLAN_3_CONTRATO_DE_SALIDA_PARA_RAG.md)) | Completo | Nada. |
-| Calidad y robustez ([plan 2](../planes/PLAN_2_CALIDAD_Y_ROBUSTEZ.md)) | C1 a C4 y C6 a C10 hechos. En C5, XLSX y DOCX cumplieron las dos horas en GitHub Actions (14 y 15 de diciembre) y PPTX en local | En C5 quedan el fallo de `pdf_oxide`, el tiempo de mutación de PDF y el límite de memoria de PPTX en Actions. |
+| Calidad y robustez ([plan 2](../planes/PLAN_2_CALIDAD_Y_ROBUSTEZ.md)) | C1 a C4 y C6 a C10 hechos. En C5, XLSX y DOCX cumplieron las dos horas en GitHub Actions (14 y 15 de diciembre) y PPTX en local | En C5 quedan las dos horas de PPTX (con 1000 MB desde el 15 de diciembre) y de PDF en Actions, y los dos pánicos de `pdf_oxide`, que dependen del tercero. |
 | Recuperación del plan inicial ([plan 1](../planes/PLAN_1_RECUPERACION_DEL_PLAN_ORIGINAL.md)) | Hecho, salvo R6 | R6, el corpus real: XLSX, escaneo de calidad de escáner o fotografía, PDF mixto y DOCX con notas y revisiones. |
 | Completitud y exactitud del texto ([plan 4](../planes/PLAN_4_COMPLETITUD_Y_EXACTITUD_DEL_TEXTO.md)) | Q1, Q2 y Q3 cerrados | Los pendientes de Q3 (§6, punto 7), empezando por los títulos repetidos; una segunda lectura humana de las páginas de texto corrido de las referencias. |
 | Instancia habitual de 8080 | Perfil 1.25.0 (1 de diciembre) | Ninguno. |

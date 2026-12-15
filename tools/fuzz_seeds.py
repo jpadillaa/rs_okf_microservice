@@ -15,7 +15,7 @@ FORMATS = ("pptx", "docx", "xlsx", "pdf")
 # el corpus, sin llegar a mutar; su contención la comprueba crates/okf-converter/tests/worker_process.rs.
 # Se quitan de aquí, y de KNOWN_PANICS en tools/fuzz_triage.py, cuando la corrección
 # llega a la dependencia.
-OPEN = {"pdf/utf8-object-header.pdf"}
+OPEN = {"pdf/utf8-object-header.pdf", "pdf/truetype-cmap-overflow.pdf"}
 # Entradas que libFuzzer añadió al corpus en ejecuciones anteriores: tamaño máximo de cada
 # una y suma máxima, en bytes. Las semillas no cuentan. libFuzzer ejecuta cada entrada al
 # cargar el corpus. Con ASan, las mutaciones de p1.pdf (1,5 MB) tardan de segundos a más
