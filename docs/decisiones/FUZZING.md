@@ -258,13 +258,17 @@ fórmulas y no cuentan para XLSX: sumaban 1821 s de mutación sin fallos.
 
 La tabla recoge las ejecuciones de GitHub Actions desde el 6 de noviembre. El objetivo
 por formato es de 7200 s de mutación. Se actualiza con `python3 tools/fuzz_report.py`.
+`fuzz_report.py` solo marca «cumplido» si ninguna ejecución contada falló: por eso muestra
+«faltan 0 min» en PPTX y PDF, cuyas ejecuciones anteriores al ajuste de memoria terminaron
+en `out-of-memory` o en el segundo pánico, ya clasificados. PPTX completó las dos horas en una
+sola campaña sin fallos; PDF las acumula en tres, la última en verde.
 
-| Formato | Acumulado (15 de diciembre) | Origen | Estado |
+| Formato | Acumulado (16 de diciembre) | Origen | Estado |
 | --- | ---: | --- | --- |
 | XLSX | 7200 s | Rotación del 14 de diciembre, sobre `b62f682`: 1 876 113 ejecuciones sin fallos. | Cumplido |
-| PPTX | 732 s | La rotación del 23 de noviembre se detuvo por `out-of-memory` con el límite de 500 MB (501 MB usados), el caso descrito en la verificación local. Desde el 15 de diciembre el flujo usa 1000 MB para PPTX. | Pendiente |
+| PPTX | 7818 s | Ejecución manual del 15 de diciembre, sobre `a498604` y con 1000 MB: 7086 s de mutación (presupuesto de 7200 s menos 116 s de carga) y 115 171 ejecuciones sin fallos ([ejecución](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/49637015117)). Antes, 732 s hasta el `out-of-memory` del 23 de noviembre con 500 MB. | Cumplido con el criterio del lanzador |
 | DOCX | 16 170 s | Ejecución manual del 15 de diciembre, sobre `b62f682`: 120 min y 1 125 536 ejecuciones sin fallos ([ejecución](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/49537127163)). Se suma a las ocho de noviembre. | Cumplido |
-| PDF | 1416 s | La rotación del 7 de diciembre se detuvo a los 349 s en un segundo pánico de `pdf_oxide`, distinto del conocido ([segundo pánico](#segundo-pánico-de-pdf_oxide-desbordamiento-en-la-tabla-cmap)). Desde el 15 de diciembre ambos se tratan como defectos abiertos de la dependencia. Ese día, una campaña manual sobre `a498604` sumó 2977 s: reencontró 11 veces el primer pánico y siguió, y se detuvo por `out-of-memory` (503 MB con el límite de 500 MB). La entrada que lo provocó, de 1,1 KB, usa 137 MB en el ejecutable `release`; el proceso del arnés había crecido de 170 MB a casi 500 MB durante la campaña. Desde entonces el flujo usa 1000 MB también para PDF. | Pendiente; además espera la corrección de `pdf_oxide` |
+| PDF | 9258 s | Ejecución manual del 16 de diciembre, sobre `76c69fd` y con 1000 MB: verde, con 4865 s de mutación y 511 896 ejecuciones ([ejecución](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/49877674869)). Reencontró 26 veces el primer pánico de `pdf_oxide`; cada reinicio volvió a cargar el corpus, que sumó 2337 s. Se suma a 1416 s del 7 de diciembre, detenido en el [segundo pánico](#segundo-pánico-de-pdf_oxide-desbordamiento-en-la-tabla-cmap), y a 2977 s del 15 de diciembre, detenido por `out-of-memory` con 500 MB (503 MB usados; la entrada usa 137 MB en `release`). | Dos horas acumuladas; C5 sigue abierto por los dos pánicos de `pdf_oxide` |
 
 **Verificación local de XLSX del 18 de noviembre de 2026.** Tras corregir la lectura de
 argumentos del lanzador, una campaña en Linux ARM64 con las tres semillas estáticas públicas
