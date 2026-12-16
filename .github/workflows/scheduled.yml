@@ -27,8 +27,19 @@ jobs:
   advisories:
     if: github.event.schedule != '0 6 * * 1'
     runs-on: ubuntu-24.04
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@v5
+      # Docker Hub limita las descargas anónimas por máquina de GitHub (429). Con los
+      # secretos DOCKERHUB_USERNAME y DOCKERHUB_TOKEN (token de solo lectura), las descargas
+      # usan el límite de esa cuenta; sin ellos, como en un fork, siguen siendo anónimas.
+      - name: Iniciar sesión en Docker Hub
+        if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       # Avisos de seguridad de las dependencias; las excepciones justificadas están en deny.toml.
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:

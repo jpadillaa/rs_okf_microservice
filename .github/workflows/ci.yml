@@ -11,6 +11,11 @@ jobs:
     services:
       postgres:
         image: postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+        # El contenedor se descarga antes de los pasos: inicia sesión aquí (ver el paso
+        # «Iniciar sesión en Docker Hub»). Sin secretos, la descarga es anónima.
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_USER: okf
           POSTGRES_PASSWORD: okf_test_password
@@ -65,8 +70,19 @@ jobs:
 
   dependencies:
     runs-on: ubuntu-24.04
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@v5
+      # Docker Hub limita las descargas anónimas por máquina de GitHub (429). Con los
+      # secretos DOCKERHUB_USERNAME y DOCKERHUB_TOKEN (token de solo lectura), las descargas
+      # usan el límite de esa cuenta; sin ellos, como en un fork, siguen siendo anónimas.
+      - name: Iniciar sesión en Docker Hub
+        if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       # Licencias y orígenes según deny.toml; los avisos de seguridad van en scheduled.yml.
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
@@ -74,8 +90,19 @@ jobs:
 
   image:
     runs-on: ubuntu-24.04
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
     steps:
       - uses: actions/checkout@v5
+      # Docker Hub limita las descargas anónimas por máquina de GitHub (429). Con los
+      # secretos DOCKERHUB_USERNAME y DOCKERHUB_TOKEN (token de solo lectura), las descargas
+      # usan el límite de esa cuenta; sin ellos, como en un fork, siguen siendo anónimas.
+      - name: Iniciar sesión en Docker Hub
+        if: env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v4
       - name: Construir la imagen
         uses: docker/build-push-action@v7
