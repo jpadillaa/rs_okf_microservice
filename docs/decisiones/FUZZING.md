@@ -264,7 +264,7 @@ por formato es de 7200 s de mutación. Se actualiza con `python3 tools/fuzz_repo
 | XLSX | 7200 s | Rotación del 14 de diciembre, sobre `b62f682`: 1 876 113 ejecuciones sin fallos. | Cumplido |
 | PPTX | 732 s | La rotación del 23 de noviembre se detuvo por `out-of-memory` con el límite de 500 MB (501 MB usados), el caso descrito en la verificación local. Desde el 15 de diciembre el flujo usa 1000 MB para PPTX. | Pendiente |
 | DOCX | 16 170 s | Ejecución manual del 15 de diciembre, sobre `b62f682`: 120 min y 1 125 536 ejecuciones sin fallos ([ejecución](https://github.com/jpadillaa/rs_okf_microservice/actions/runs/49537127163)). Se suma a las ocho de noviembre. | Cumplido |
-| PDF | 1416 s | La rotación del 7 de diciembre se detuvo a los 349 s en un segundo pánico de `pdf_oxide`, distinto del conocido ([segundo pánico](#segundo-pánico-de-pdf_oxide-desbordamiento-en-la-tabla-cmap)). Desde el 15 de diciembre ambos se tratan como defectos abiertos de la dependencia. | Pendiente; además espera la corrección de `pdf_oxide` |
+| PDF | 1416 s | La rotación del 7 de diciembre se detuvo a los 349 s en un segundo pánico de `pdf_oxide`, distinto del conocido ([segundo pánico](#segundo-pánico-de-pdf_oxide-desbordamiento-en-la-tabla-cmap)). Desde el 15 de diciembre ambos se tratan como defectos abiertos de la dependencia. Ese día, una campaña manual sobre `a498604` sumó 2977 s: reencontró 11 veces el primer pánico y siguió, y se detuvo por `out-of-memory` (503 MB con el límite de 500 MB). La entrada que lo provocó, de 1,1 KB, usa 137 MB en el ejecutable `release`; el proceso del arnés había crecido de 170 MB a casi 500 MB durante la campaña. Desde entonces el flujo usa 1000 MB también para PDF. | Pendiente; además espera la corrección de `pdf_oxide` |
 
 **Verificación local de XLSX del 18 de noviembre de 2026.** Tras corregir la lectura de
 argumentos del lanzador, una campaña en Linux ARM64 con las tres semillas estáticas públicas
@@ -298,7 +298,7 @@ Ninguna campaña encontró fallos:
   memoria del arnés (421 MB con el código nuevo y 438 MB con el anterior para la misma
   entrada), así que no depende de este cambio. La rotación semanal de PPTX en la CI usa
   500 MB y se topó con ese límite el 23 de noviembre; desde el 15 de diciembre el flujo
-  usa 1000 MB solo para PPTX. Los demás formatos conservan 500 MB.
+  usa 1000 MB para PPTX y PDF. DOCX y XLSX conservan 500 MB.
 - Dos intentos de PPTX se descartaron antes de esta campaña: uno por la suspensión del
   equipo, y otro porque el corpus había crecido a 1734 entradas (194 MB) y su carga
   provocó un `timeout` espurio. La campaña válida partió de las siete semillas estáticas
