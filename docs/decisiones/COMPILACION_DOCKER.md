@@ -123,6 +123,19 @@ Estos tiempos incluyen las operaciones indicadas por cada fila y no son comparab
 
 Con la corrección, `test` pasó las **75 pruebas Linux**, formato y Clippy. Al crear la nueva caché por primera vez, el job completo tardó 21 min 04 s; guardó **606 576 970 bytes**, frente a los 1 985 837 586 de la caché anterior. La ejecución local previa al commit también pasó formato, Clippy, las 73 pruebas macOS y la auditoría. No se cambiaron los golden ni el perfil documental.
 
+## Descargas de Docker Hub en la CI (16 de diciembre)
+
+Los flujos descargan de Docker Hub la imagen de PostgreSQL del trabajo de pruebas, la base de compilación de la imagen y la que construye `cargo-deny-action`. Sin sesión, Docker Hub limita las descargas por máquina de GitHub, que comparten muchos proyectos. El 16 de diciembre, tres ejecuciones seguidas de la CI fallaron en los primeros 20 s con `429 Too Many Requests` al pedir el token anónimo, sin llegar a compilar.
+
+Desde entonces, `ci.yml` y `scheduled.yml` inician sesión si el repositorio tiene los secretos `DOCKERHUB_USERNAME` y `DOCKERHUB_TOKEN`:
+
+- **Trabajos `dependencies`, `image` y `advisories`:** un paso con `docker/login-action` antes de la primera descarga. Lo usan también `docker/build-push-action` y los `docker run` de las pruebas de humo.
+- **Trabajo `test`:** el contenedor de PostgreSQL se descarga antes de los pasos, así que las credenciales van en `services.postgres.credentials`.
+
+El token es un token personal de acceso de Docker Hub con permiso **Public Repo Read-only**: solo descarga imágenes públicas. Sin los secretos, como en una PR desde un fork, el paso se omite y las descargas siguen siendo anónimas.
+
+Para configurarlo: en Docker Hub, **Account settings → Personal access tokens → Generate new token** con ese permiso; en GitHub, **Settings → Secrets and variables → Actions → New repository secret**, con el usuario en `DOCKERHUB_USERNAME` y el token en `DOCKERHUB_TOKEN`.
+
 ## Fuentes
 
 - [Docker: optimización de caché](https://docs.docker.com/build/cache/optimize/).
