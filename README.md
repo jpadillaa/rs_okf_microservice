@@ -6,6 +6,37 @@ El servicio convierte archivos PDF, Word, Excel y PowerPoint en un **ZIP con tex
 
 **OKF** significa *Open Knowledge Format*. Aquí se llama **bundle** al paquete de archivos que sigue ese formato. El texto se guarda en **Markdown** (`.md`): archivos de texto con títulos, listas, tablas y enlaces.
 
+## Los dos microservicios del repositorio
+
+Este repositorio contiene **dos microservicios independientes**. Cada uno tiene su código, su programa y su imagen, y se inicia por separado:
+
+| | Microservicio OKF (conversor) | Segmentador para RAG |
+| --- | --- | --- |
+| **Qué hace** | Convierte PDF, DOCX, PPTX y XLSX en un bundle OKF | Divide un bundle OKF en fragmentos padre e hijo con sus citas |
+| **Código** | [`crates/okf-converter`](crates/okf-converter/) | [`crates/okf-segmenter`](crates/okf-segmenter/) |
+| **Programa** | `okf-microservice` | `okf-segmenter` |
+| **Operación principal** | `POST /jobs`, puerto 8080 | `POST /v1/segmentations`, puerto 8090 |
+| **Necesita** | PostgreSQL, un worker y almacenamiento | Solo el ZIP del bundle |
+| **Cómo se inicia** | [Servicio completo con Docker](#servicio-completo-con-docker) | [Opcional, con su perfil de Compose](#segmentador-para-rag) |
+
+Los servicios no se llaman entre sí: quien los usa descarga el ZIP del conversor y lo envía al segmentador. Ambos comparten la biblioteca [`crates/okf-bundle`](crates/okf-bundle/), que valida el bundle.
+
+```text
+rs_okf_microservice/
+├── crates/
+│   ├── okf-converter/    Microservicio OKF: API, worker y un adaptador por formato
+│   ├── okf-segmenter/    Segmentador para RAG: servicio HTTP y motor de fragmentos
+│   └── okf-bundle/       Biblioteca común: validación del bundle
+├── Dockerfile            Imágenes de los dos servicios (etapas runtime y segmenter)
+├── compose.yaml          Arranque de los dos servicios
+├── docs/                 Documentación de ambos
+├── examples/             Documentos de ejemplo y sus bundles de referencia
+├── tools/                Scripts de ambos; los del segmentador empiezan por seg_
+└── fuzz/                 Fuzzing de los adaptadores del conversor
+```
+
+El resto de esta página describe el conversor, salvo el apartado [Segmentador para RAG](#segmentador-para-rag).
+
 ## Un contrato común de salida: las mismas reglas para todos los formatos
 
 El **contrato común de salida** es el acuerdo que dice: **«sin importar si recibimos un PDF, un Word, un Excel o un PowerPoint, entregaremos el resultado siguiendo las mismas reglas»**.
