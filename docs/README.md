@@ -58,6 +58,7 @@ flowchart TD
 | [Arquitectura conceptual](arquitectura/ARQUITECTURA_CONCEPTUAL_MICROSERVICIO_OKF.md) | Responsabilidades, recorrido de una conversión, modelos de lectura y de salida, y estados. Incluye el diagrama del flujo. |
 | [Arquitectura técnica](arquitectura/ARQUITECTURA_TECNICA_MICROSERVICIO_OKF.md) | Dos procesos, almacenamiento local, trabajo durable, reintentos, límites y publicación; diagrama de los procesos, frontera y aislamiento del proceso de conversión (por qué no tiene red ni credenciales) y derivación de los identificadores deterministas. |
 | [Arquitectura técnica propuesta del segmentador para RAG](arquitectura/ARQUITECTURA_TECNICA_SEGMENTACION_PARA_RAG.md) | Despliegue del MVP, validación del bundle, construcción de citas por formato, entrega del ZIP y operación bajo concurrencia y fallos. |
+| [Arquitectura técnica propuesta del indexador para RAG con Milvus](arquitectura/ARQUITECTURA_TECNICA_INDEXACION_MILVUS_PARA_RAG.md) | Diseño sin implementar: qué guardan Milvus y PostgreSQL, área como *partition key*, metadatos, permisos, búsqueda híbrida en varias áreas, publicación de versiones y verificación pendiente. |
 
 ### Decisiones y mediciones
 
